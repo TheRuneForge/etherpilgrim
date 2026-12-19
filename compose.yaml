@@ -1,0 +1,25 @@
+services:
+  etherpilgrim:
+    build: .
+    container_name: etherpilgrim
+    restart: unless-stopped
+    environment:
+      L2TP_SERVER: ${L2TP_SERVER:?Set L2TP_SERVER in .env}
+      L2TP_USERNAME: ${L2TP_USERNAME:?Set L2TP_USERNAME in .env}
+      L2TP_PASSWORD: ${L2TP_PASSWORD:?Set L2TP_PASSWORD in .env}
+      # Optional: PPP_MTU, PPP_INTERFACE, L2TP_NAME
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/ppp:/dev/ppp
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etherpilgrim", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    # A workload can share this network namespace with:
+    # network_mode: "service:etherpilgrim"
+    # Its default route then follows the PPP tunnel when connected.

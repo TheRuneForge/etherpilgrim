@@ -1,0 +1,29 @@
+services:
+  etherpilgrim:
+    build: .
+    container_name: etherpilgrim
+    restart: unless-stopped
+    environment:
+      L2TP_SERVER: ${L2TP_SERVER:?Set L2TP_SERVER in .env}
+      L2TP_USERNAME: ${L2TP_USERNAME:?Set L2TP_USERNAME in .env}
+      L2TP_PASSWORD: ${L2TP_PASSWORD:?Set L2TP_PASSWORD in .env}
+      L2TP_NAME: ${L2TP_NAME:-etherpilgrim}
+      PPP_INTERFACE: ${PPP_INTERFACE:-ppp0}
+      PPP_MTU: ${PPP_MTU:-1410}
+      HEALTH_ADDR: "${HEALTH_ADDR:-:8080}"
+      KILLSWITCH_ENABLED: "${KILLSWITCH_ENABLED:-true}"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/ppp:/dev/ppp
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etherpilgrim", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    # En arbetslast kan dela den här nätverksnamnrymden med:
+    # network_mode: "service:etherpilgrim"
+    # Arbetslastens standardrutt går då genom PPP-tunneln när den är ansluten.

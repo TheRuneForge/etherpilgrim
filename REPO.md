@@ -1,58 +1,57 @@
 # REPO.md
 
-Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i
-AGENTS.md.
+Fakta om den aktuella repositoryrevisionen och kontroller som faktiskt kan
+köras. Agentregler finns i `AGENTS.md`.
 
-## Om repositoryt
+## Repositoryts aktuella innehåll
 
-etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container.
-Klienten använder xl2tpd och PPP för vanlig L2TP. L2TP/IPsec ingår inte.
+README beskriver projektet som en L2TP-klient i en Docker-container. Den här
+revisionen innehåller däremot inte projektets implementation. Det finns ingen
+Go-modul, Go-källkod, Dockerfile eller Compose-fil i det spårade filträdet.
+Dessa delar ska därför betraktas som saknade i den här revisionen, inte som
+befintliga eller verifierade funktioner.
 
-- Språk: Go.
-- Modul och Go-version: enligt go.mod.
-- Standardbranch: main.
-- Containerbygge och körning: Dockerfile och compose.yaml.
-
-## Struktur
+## Spårade filer
 
 | Sökväg | Innehåll |
 | --- | --- |
-| cmd/etherpilgrim/main.go | Konfiguration, klientstart, rutter, nftables-regler och hälsokontroll. |
-| cmd/etherpilgrim/main_test.go | Enhets- och konfigurationstester. |
-| go.mod | Go-modul och språkversion. |
-| Dockerfile | Go-byggsteg och Alpine-baserad runtime. |
-| compose.yaml | Container, miljövariabler, capabilities, PPP-enhet och hälsokontroll. |
-| .github/workflows/ | Repositoryts GitHub Actions-workflows. |
-| README.md, SECURITY.md, LICENSE | Projektdokumentation, säkerhetsrapportering och licens. |
+| `.github/workflows/actions.lock` | Låsta referenser till GitHub Actions. |
+| `.github/workflows/dependabot-automerge.yml` | Dependabot-automatisering. |
+| `.gitignore` | Git-undantag. |
+| `AGENTS.md` | Instruktioner för AI-agenter. |
+| `LICENSE` | Licens. |
+| `README.md` | Kort projektbeskrivning och policy för Actions-låsfilen. |
+| `REPO.md` | Denna repositoryguide. |
+| `SECURITY.md` | Säkerhetsrapportering. |
+| `renovate.json` | Renovate-konfiguration. |
 
 ## Lokala kontroller
 
-Kör från repositoryts rot:
+Den här revisionen saknar körbar projektkod och projektets byggfiler. Det finns
+därför inga Go-tester, Go-byggen eller Docker-/Compose-kontroller att köra.
+Lägg inte till eller dokumentera sådana kommandon förrän motsvarande filer
+finns i repositoryt.
+
+För dokumentations- och konfigurationsändringar kan följande kontroll köras
+från repositoryts rot:
 
 ```sh
-test -z "$(gofmt -l .)"
-go test -count=1 ./...
-go test -race -count=1 ./...
-go vet ./...
-go build ./cmd/etherpilgrim
-docker compose config --quiet
-docker build --tag etherpilgrim:local .
+git diff --check
 ```
 
-Go-kontrollerna kräver ingen aktiv L2TP-server. Compose-kontrollen kräver
-Docker Compose v2 och att obligatoriska miljövariabler är tillgängliga.
-Containerbygget kräver åtkomst till de basimages och paketkällor som
-Dockerfile anger.
+Detta kontrollerar whitespace-fel i den aktuella diffen; det verifierar inte
+projektfunktionalitet eller säkerhetsbeteende.
 
-## Konfiguration och säkerhet
+## Saknat underlag
 
-- Lägg anslutningsuppgifter i en lokal .env bredvid compose.yaml.
-  Filen ska inte checkas in.
-- Compose kräver L2TP_SERVER, L2TP_USERNAME och L2TP_PASSWORD.
-- KILLSWITCH_ENABLED är true som standard. När skyddet är aktivt
-  krävs en numerisk IPv4-adress i L2TP_SERVER.
-- Containern använder NET_ADMIN och /dev/ppp för PPP och nftables.
-  Ge inte ytterligare behörigheter utan ett konkret behov.
-- Healthcheck använder klientens healthcheck-kommando. Port 8080
-  exponeras inte av exempelkonfigurationen.
-- Projektet ändrar inte värdsystemets rutter eller brandväggsregler.
+Följande behövs innan projektets implementation kan granskas eller byggas:
+
+- Go-modul (`go.mod`) och Go-källkod.
+- `Dockerfile` för containerbygget.
+- `compose.yaml` för containerkonfigurationen.
+- Faktiska tester och dokumenterade kommandon för dessa komponenter.
+
+README:s beskrivning av L2TP-klienten är projektets avsedda ändamål, inte bevis
+för att funktionaliteten finns i den här revisionen. Påståenden om killswitch,
+PPP, nftables, behörigheter, nätverk eller healthcheck kan inte verifieras mot
+någon implementation i det aktuella filträdet.

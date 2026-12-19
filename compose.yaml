@@ -24,6 +24,6 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
-    # A workload can share this network namespace with:
+    # En arbetslast kan dela den här nätverksnamnrymden med:
     # network_mode: "service:etherpilgrim"
-    # Its default route then follows the PPP tunnel when connected.
+    # Arbetslastens standardrutt går då genom PPP-tunneln när den är ansluten.

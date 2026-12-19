@@ -4,7 +4,7 @@ Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i `AGEN
 
 ## Om repositoryt
 
-etherpilgrim är en liten L2TP-klient i Go, paketerad i en Alpine-baserad Docker-container. Den tidiga implementationen använder xl2tpd och PPP för vanlig L2TP; L2TP/IPsec ingår inte.
+etherpilgrim är en liten L2TP-klient i Go, paketerad i en Ubuntu-baserad Docker-container. Den tidiga implementationen använder xl2tpd och PPP för vanlig L2TP; L2TP/IPsec ingår inte.
 
 - Språk: Go.
 - Modul: `github.com/TheRuneForge/etherpilgrim`.
@@ -19,7 +19,7 @@ etherpilgrim är en liten L2TP-klient i Go, paketerad i en Alpine-baserad Docker
 | `cmd/etherpilgrim/main.go` | Klientens kommandon och implementation. |
 | `cmd/etherpilgrim/main_test.go` | Go-tester. |
 | `go.mod` | Go-modul och verktygsversion. |
-| `Dockerfile` | Alpine-baserat containerbygge. |
+| `Dockerfile` | Ubuntu-baserat containerbygge med APT-paket. |
 | `compose.yaml` | Container, miljövariabler, capabilities och healthcheck. |
 | `.github/workflows/` | Dependabot-auto-merge och Actions Lock. |
 | `README.md`, `SECURITY.md`, `LICENSE` | Projektdokumentation, säkerhetsrapportering och licens. |

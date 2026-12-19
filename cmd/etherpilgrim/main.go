@@ -62,8 +62,10 @@ func loadConfig() (config, error) {
 		return config{}, errors.New("L2TP_USERNAME is required and must not contain control whitespace")
 	case cfg.password == "" || strings.ContainsAny(cfg.password, "\r\n\t"):
 		return config{}, errors.New("L2TP_PASSWORD is required and must not contain control whitespace")
+	case len(cfg.name) > 99:
+		return config{}, errors.New("L2TP_NAME får vara högst 99 byte")
 	case !validToken(cfg.name):
-		return config{}, errors.New("L2TP_NAME may contain only letters, digits, dot, underscore and hyphen")
+		return config{}, errors.New("L2TP_NAME får endast innehålla bokstäver, siffror, punkt, understreck och bindestreck")
 	case !strings.HasPrefix(cfg.iface, "ppp") || !validToken(cfg.iface) || len(cfg.iface) > 15:
 		return config{}, errors.New("PPP_INTERFACE must be a valid PPP interface name, for example ppp0")
 	}
@@ -128,26 +130,47 @@ func writeConfigAt(cfg config, root string) error {
 	}
 
 	xl2tpd := fmt.Sprintf("[global]\n\n[lac %s]\nlns = %s\nredial = yes\nredial timeout = 15\npppoptfile = %s\n", cfg.name, cfg.server, pppOptionsPath)
-	pppOptions := fmt.Sprintf("name %s\nnoauth\nmtu %d\nmru %d\ndefaultroute\nusepeerdns\npersist\nholdoff 5\nmaxfail 0\nlcp-echo-interval 30\nlcp-echo-failure 4\nlock\n", quote(cfg.username), cfg.mtu, cfg.mtu)
-	secret := fmt.Sprintf("%s * %s *\n", quote(cfg.username), quote(cfg.password))
+	pppOptions := fmt.Sprintf("name %s\nuser %s\npassword %s\nnoauth\nmtu %d\nmru %d\ndefaultroute\nreplacedefaultroute\nusepeerdns\npersist\nholdoff 5\nmaxfail 0\nlcp-echo-interval 30\nlcp-echo-failure 4\nlock\n", quote(cfg.username), quote(cfg.username), quote(cfg.password), cfg.mtu, cfg.mtu)
 
+	for _, path := range []string{pathFor(chapSecretsPath), pathFor(papSecretsPath)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove obsolete credentials file %s: %w", path, err)
+		}
+	}
 	writes := []struct {
 		path string
 		data string
-		mode os.FileMode
 	}{
-		{pathFor(xl2tpdConfigPath), xl2tpd, 0o600},
-		{pathFor(pppOptionsPath), pppOptions, 0o600},
-		{pathFor(chapSecretsPath), secret, 0o600},
-		{pathFor(papSecretsPath), secret, 0o600},
+		{pathFor(xl2tpdConfigPath), xl2tpd},
+		{pathFor(pppOptionsPath), pppOptions},
 	}
 	for _, item := range writes {
-		if err := os.WriteFile(item.path, []byte(item.data), item.mode); err != nil {
+		if err := writePrivateFile(item.path, item.data, 0o600); err != nil {
 			return fmt.Errorf("write %s: %w", item.path, err)
 		}
-		if err := os.Chmod(item.path, item.mode); err != nil {
-			return fmt.Errorf("secure %s: %w", item.path, err)
-		}
+	}
+	return nil
+}
+
+func writePrivateFile(path, data string, mode os.FileMode) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, mode)
+	if err != nil {
+		return err
+	}
+	if err := file.Chmod(mode); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Truncate(0); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if _, err := file.WriteString(data); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -171,10 +194,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	serverIP, err := resolveServer(cfg.server)
+	if err != nil {
+		log.Fatalf("resolve L2TP server: %v", err)
+	}
+	cfg.server = serverIP.String()
 	if err := writeConfig(cfg); err != nil {
 		log.Fatal(err)
 	}
-	if err := pinServerRoute(cfg.server); err != nil {
+	if err := pinServerRoute(serverIP); err != nil {
 		log.Fatalf("preserve underlay route to L2TP server: %v", err)
 	}
 
@@ -206,7 +234,7 @@ func main() {
 	if err := os.MkdirAll(filepath.Dir(controlPath), 0o700); err != nil {
 		log.Fatal(err)
 	}
-	cmd := exec.CommandContext(ctx, "xl2tpd", "-D", "-c", xl2tpdConfigPath, "-C", controlPath, "-p", pidPath)
+	cmd := exec.Command("xl2tpd", "-D", "-c", xl2tpdConfigPath, "-C", controlPath, "-p", pidPath)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
@@ -261,39 +289,41 @@ func dial(ctx context.Context, name string) error {
 	return fmt.Errorf("xl2tpd control FIFO did not become ready at %s", controlPath)
 }
 
-func pinServerRoute(server string) error {
+func resolveServer(server string) (net.IP, error) {
 	addresses, err := net.LookupIP(server)
 	if err != nil {
-		return fmt.Errorf("resolve %s: %w", server, err)
+		return nil, fmt.Errorf("resolve %s: %w", server, err)
 	}
-	pinned := 0
 	for _, address := range addresses {
-		ip := address.To4()
-		if ip == nil {
-			continue
+		if ip := address.To4(); ip != nil {
+			return ip, nil
 		}
-		output, err := exec.Command("ip", "-4", "route", "get", ip.String()).Output()
-		if err != nil {
-			return fmt.Errorf("find current route to %s: %w", ip, err)
-		}
-		gateway, device := parseRoute(string(output))
-		if device == "" {
-			return fmt.Errorf("no underlay interface found for %s (route: %s)", ip, strings.TrimSpace(string(output)))
-		}
-		args := []string{"-4", "route", "replace", ip.String() + "/32"}
-		if gateway != "" {
-			args = append(args, "via", gateway)
-		}
-		args = append(args, "dev", device)
-		if output, err := exec.Command("ip", args...).CombinedOutput(); err != nil {
-			return fmt.Errorf("pin route to %s: %w (%s)", ip, err, strings.TrimSpace(string(output)))
-		}
-		pinned++
 	}
-	if pinned == 0 {
-		return fmt.Errorf("%s has no IPv4 address; this client currently requires IPv4 L2TP", server)
+	return nil, fmt.Errorf("%s has no IPv4 address; this client currently requires IPv4 L2TP", server)
+}
+
+func pinServerRoute(server net.IP) error {
+	ip := server.To4()
+	if ip == nil {
+		return fmt.Errorf("L2TP server address %s is not IPv4", server)
 	}
-	log.Printf("pinned %d underlay route(s) for L2TP server %s", pinned, server)
+	output, err := exec.Command("ip", "-4", "route", "get", ip.String()).Output()
+	if err != nil {
+		return fmt.Errorf("find current route to %s: %w", ip, err)
+	}
+	gateway, device := parseRoute(string(output))
+	if device == "" {
+		return fmt.Errorf("no underlay interface found for %s (route: %s)", ip, strings.TrimSpace(string(output)))
+	}
+	args := []string{"-4", "route", "replace", ip.String() + "/32"}
+	if gateway != "" {
+		args = append(args, "via", gateway)
+	}
+	args = append(args, "dev", device)
+	if output, err := exec.Command("ip", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("pin route to %s: %w (%s)", ip, err, strings.TrimSpace(string(output)))
+	}
+	log.Printf("pinned underlay route for L2TP server %s", ip)
 	return nil
 }
 

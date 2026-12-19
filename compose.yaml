@@ -7,7 +7,10 @@ services:
       L2TP_SERVER: ${L2TP_SERVER:?Set L2TP_SERVER in .env}
       L2TP_USERNAME: ${L2TP_USERNAME:?Set L2TP_USERNAME in .env}
       L2TP_PASSWORD: ${L2TP_PASSWORD:?Set L2TP_PASSWORD in .env}
-      # Optional: PPP_MTU, PPP_INTERFACE, L2TP_NAME
+      L2TP_NAME: ${L2TP_NAME:-etherpilgrim}
+      PPP_INTERFACE: ${PPP_INTERFACE:-ppp0}
+      PPP_MTU: ${PPP_MTU:-1410}
+      HEALTH_ADDR: "${HEALTH_ADDR:-:8080}"
     cap_drop:
       - ALL
     cap_add:

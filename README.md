@@ -1,6 +1,6 @@
 # etherpilgrim
 
-A small Docker L2TP client, written in Go and packaged on Alpine Linux.
+En liten Docker-baserad L2TP-klient, skriven i Go och paketerad i en Ubuntu-baserad container.
 
 ## Status
 
@@ -40,31 +40,38 @@ The health check reports healthy only while the configured PPP interface (defaul
 `ppp0`) exists and is up. The HTTP health endpoint listens on port 8080 inside
 the container and is not published to the host by the example Compose file.
 
-A workload that should use the VPN can share the client's network namespace by
-setting `network_mode: "service:etherpilgrim"`. The client pins a host route to
-the L2TP server through the original underlay gateway before PPP installs its
-default route, preventing the outer L2TP packets from being routed back into the
-tunnel.
+En arbetslast som ska använda VPN-anslutningen kan dela klientens nätverksnamnrymd
+genom att ange `network_mode: "service:etherpilgrim"`. Vid start slår klienten
+upp servernamnet en gång till en IPv4-adress och använder samma adress i både
+xl2tpd-konfigurationen och underlay-rutten. PPP ersätter därefter den befintliga
+standardrutten, så att L2TP-paketen fortsätter använda det ursprungliga nätverket.
 
-## Environment variables
+**Det här är inte en kill switch med fail-closed-beteende.** Innan PPP har
+anslutits, eller efter att tunneln bryts, kan den underliggande standardrutten
+åter bli användbar. Hälsokontrollen bevisar inte att arbetslastens trafik är
+begränsad till tunneln. Driftsättningar som kräver den garantin måste upprätthålla
+den separat.
 
-| Variable | Required | Default | Description |
+## Miljövariabler
+
+| Variabel | Krävs | Standard | Beskrivning |
 | --- | --- | --- | --- |
-| `L2TP_SERVER` | yes | — | Router's reachable IP address or hostname |
-| `L2TP_USERNAME` | yes | — | PPP username |
-| `L2TP_PASSWORD` | yes | — | PPP password |
-| `L2TP_NAME` | no | `etherpilgrim` | Local xl2tpd connection name |
-| `PPP_INTERFACE` | no | `ppp0` | Interface used by the health check |
-| `PPP_MTU` | no | `1410` | PPP MTU/MRU (576–1500) |
-| `HEALTH_ADDR` | no | `:8080` | Health HTTP listen address |
+| `L2TP_SERVER` | ja | — | Nåbar IP-adress eller värdnamn för routern |
+| `L2TP_USERNAME` | ja | — | PPP-användarnamn |
+| `L2TP_PASSWORD` | ja | — | PPP-lösenord |
+| `L2TP_NAME` | nej | `etherpilgrim` | Lokalt xl2tpd-anslutningsnamn (högst 99 byte) |
+| `PPP_INTERFACE` | nej | `ppp0` | Gränssnitt som hälsokontrollen kontrollerar |
+| `PPP_MTU` | nej | `1410` | PPP MTU/MRU (576–1500) |
+| `HEALTH_ADDR` | nej | `:8080` | Adress för HTTP-hälsokontrollen |
 
-## Security notes
+## Säkerhetsnoteringar
 
-- The container needs network administration capability to configure its PPP link.
-- Credentials are written only inside the container with mode `0600`.
-- Do not publish port 8080 outside a trusted network; it is intended for local health checks.
-- No Docker socket is mounted into the container.
-- This project does not modify host routes or firewall rules automatically.
+- Containern behöver nätverksadministratörsbehörighet för att konfigurera PPP-länken.
+- Vanlig L2TP/PPP krypterar inte trafiken i sig; projektet implementerar inte IPsec.
+- Inloggningsuppgifter skrivs endast till `/etc/ppp/options.etherpilgrim` i containern med rättigheten `0600`; föråldrade PAP/CHAP-hemlighetsfiler tas bort.
+- Publicera inte port 8080 utanför ett betrott nätverk; den är avsedd för lokala hälsokontroller.
+- Ingen Docker-socket monteras i containern.
+- Projektet ändrar inte värdens routes eller brandväggsregler automatiskt.
 
 ## Development
 

@@ -1,0 +1,18 @@
+FROM golang:1.26-alpine AS build
+
+WORKDIR /src
+COPY go.mod ./
+COPY cmd ./cmd
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/etherpilgrim ./cmd/etherpilgrim
+
+FROM alpine:3.23
+
+RUN apk add --no-cache xl2tpd ppp iproute2 nftables ca-certificates && mkdir -p /etc/xl2tpd /etc/ppp /run/xl2tpd
+
+COPY --from=build /out/etherpilgrim /usr/local/bin/etherpilgrim
+
+ENV HEALTH_ADDR=:8080
+EXPOSE 8080
+STOPSIGNAL SIGTERM
+
+ENTRYPOINT ["/usr/local/bin/etherpilgrim"]

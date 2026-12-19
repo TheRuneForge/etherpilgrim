@@ -11,6 +11,7 @@ services:
       PPP_INTERFACE: ${PPP_INTERFACE:-ppp0}
       PPP_MTU: ${PPP_MTU:-1410}
       HEALTH_ADDR: "${HEALTH_ADDR:-:8080}"
+      KILLSWITCH_ENABLED: "${KILLSWITCH_ENABLED:-true}"
     cap_drop:
       - ALL
     cap_add:

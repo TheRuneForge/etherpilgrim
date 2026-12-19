@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/etherpi
 FROM ubuntu:26.04
 
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xl2tpd ppp iproute2 ca-certificates \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xl2tpd ppp iproute2 nftables ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /etc/xl2tpd /etc/ppp /run/xl2tpd
 

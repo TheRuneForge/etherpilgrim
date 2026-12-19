@@ -44,6 +44,7 @@ Bygg- och Compose-kontrollerna kräver Docker eller kompatibel container-runtime
 
 - Lägg anslutningsuppgifter i en lokal `.env` bredvid `compose.yaml`. Filen ska inte checkas in.
 - Compose kräver `L2TP_SERVER`, `L2TP_USERNAME` och `L2TP_PASSWORD`.
-- Containern använder `NET_ADMIN` och `/dev/ppp` för att konfigurera PPP. Ge inte ytterligare behörigheter utan ett konkret behov.
+- Containern använder `NET_ADMIN` och `/dev/ppp` för att konfigurera PPP och installera nftables-baserad kill switch. Ge inte ytterligare behörigheter utan ett konkret behov.
+- `KILLSWITCH_ENABLED` är `true` som standard. När den är aktiv krävs en numerisk IPv4-adress i `L2TP_SERVER`; DNS är blockerat tills tunneln är uppe.
 - Healthcheck använder klientens `healthcheck`-kommando. Port 8080 exponeras inte av exempelkonfigurationen.
 - Projektet ändrar inte automatiskt värdsystemets routes eller brandväggsregler.

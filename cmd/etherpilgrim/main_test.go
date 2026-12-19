@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ func TestLoadConfig(t *testing.T) {
 	t.Setenv("L2TP_NAME", "")
 	t.Setenv("PPP_INTERFACE", "")
 	t.Setenv("PPP_MTU", "")
+	t.Setenv("KILLSWITCH_ENABLED", "")
 
 	cfg, err := loadConfig()
 	if err != nil {
@@ -22,7 +24,7 @@ func TestLoadConfig(t *testing.T) {
 	if cfg.server != "192.0.2.1" || cfg.username != "vpn-user" {
 		t.Fatalf("unexpected endpoint/auth config: %#v", cfg)
 	}
-	if cfg.name != "etherpilgrim" || cfg.iface != "ppp0" || cfg.mtu != 1410 {
+	if cfg.name != "etherpilgrim" || cfg.iface != "ppp0" || cfg.mtu != 1410 || !cfg.killSwitch {
 		t.Fatalf("unexpected defaults: %#v", cfg)
 	}
 }
@@ -34,6 +36,58 @@ func TestLoadConfigRejectsMissingCredentials(t *testing.T) {
 
 	if _, err := loadConfig(); err == nil {
 		t.Fatal("expected missing password to be rejected")
+	}
+}
+
+func TestLoadConfigKillSwitchToggle(t *testing.T) {
+	t.Setenv("L2TP_SERVER", "192.0.2.1")
+	t.Setenv("L2TP_USERNAME", "vpn-user")
+	t.Setenv("L2TP_PASSWORD", "secret")
+	t.Setenv("KILLSWITCH_ENABLED", "false")
+
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatalf("loadConfig() error = %v", err)
+	}
+	if cfg.killSwitch {
+		t.Fatal("expected kill switch to be disabled")
+	}
+}
+
+func TestLoadConfigAllowsHostnameWhenKillSwitchDisabled(t *testing.T) {
+	t.Setenv("L2TP_SERVER", "vpn.example.net")
+	t.Setenv("L2TP_USERNAME", "vpn-user")
+	t.Setenv("L2TP_PASSWORD", "secret")
+	t.Setenv("KILLSWITCH_ENABLED", "false")
+
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatalf("loadConfig() error = %v", err)
+	}
+	if cfg.killSwitch || cfg.server != "vpn.example.net" {
+		t.Fatalf("unexpected config: %#v", cfg)
+	}
+}
+
+func TestLoadConfigRejectsInvalidKillSwitchValue(t *testing.T) {
+	t.Setenv("L2TP_SERVER", "192.0.2.1")
+	t.Setenv("L2TP_USERNAME", "vpn-user")
+	t.Setenv("L2TP_PASSWORD", "secret")
+	t.Setenv("KILLSWITCH_ENABLED", "sometimes")
+
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("expected invalid KILLSWITCH_ENABLED value to be rejected")
+	}
+}
+
+func TestLoadConfigRequiresIPv4ForKillSwitch(t *testing.T) {
+	t.Setenv("L2TP_SERVER", "vpn.example.net")
+	t.Setenv("L2TP_USERNAME", "vpn-user")
+	t.Setenv("L2TP_PASSWORD", "secret")
+	t.Setenv("KILLSWITCH_ENABLED", "true")
+
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("expected hostname to be rejected while kill switch is enabled")
 	}
 }
 
@@ -136,6 +190,16 @@ func TestServerValidation(t *testing.T) {
 	}
 }
 
+func TestResolveServerUsesLiteralIPv4WithoutDNS(t *testing.T) {
+	ip, err := resolveServer("192.0.2.1")
+	if err != nil {
+		t.Fatalf("resolveServer(IPv4 literal) error = %v", err)
+	}
+	if got := ip.String(); got != "192.0.2.1" {
+		t.Fatalf("resolveServer(IPv4 literal) = %s, want 192.0.2.1", got)
+	}
+}
+
 func TestResolveServerUsesIPv4(t *testing.T) {
 	ip, err := resolveServer("localhost")
 	if err != nil {
@@ -152,6 +216,51 @@ func TestValidToken(t *testing.T) {
 	}
 	if validToken("ppp0;touch") {
 		t.Fatal("expected config punctuation to be rejected")
+	}
+}
+
+func TestKillSwitchRulesFailClosed(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		tableExists bool
+		wantTable   string
+	}{
+		{name: "new table", wantTable: "add table inet etherpilgrim"},
+		{name: "existing table", tableExists: true, wantTable: "delete table inet etherpilgrim"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			rules, err := killSwitchRules("ppp0", net.ParseIP("192.0.2.1"), test.tableExists)
+			if err != nil {
+				t.Fatalf("killSwitchRules() error = %v", err)
+			}
+			for _, want := range []string{
+				test.wantTable,
+				"add chain inet etherpilgrim output { type filter hook output priority -300; policy drop; }",
+				"oifname != \"ppp0\" udp dport 53 drop",
+				"oifname != \"ppp0\" tcp dport 53 drop",
+				"oifname \"lo\" accept",
+				"oifname \"ppp0\" accept",
+				"ip daddr 192.0.2.1 udp dport 1701 accept",
+			} {
+				if !strings.Contains(rules, want) {
+					t.Errorf("kill switch rules do not contain %q: %s", want, rules)
+				}
+			}
+			for _, forbidden := range []string{"udp dport 53 accept", "tcp dport 53 accept", "policy accept", "ip6"} {
+				if strings.Contains(rules, forbidden) {
+					t.Errorf("kill switch rules unexpectedly contain %q: %s", forbidden, rules)
+				}
+			}
+		})
+	}
+}
+
+func TestKillSwitchRulesRejectInvalidInputs(t *testing.T) {
+	if _, err := killSwitchRules("eth0", net.ParseIP("192.0.2.1"), false); err == nil {
+		t.Fatal("expected non-PPP interface to be rejected")
+	}
+	if _, err := killSwitchRules("ppp0", net.ParseIP("2001:db8::1"), false); err == nil {
+		t.Fatal("expected IPv6 server address to be rejected")
 	}
 }
 

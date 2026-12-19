@@ -34,9 +34,14 @@ type config struct {
 	iface      string
 	healthAddr string
 	mtu        int
+	killSwitch bool
 }
 
 func loadConfig() (config, error) {
+	killSwitch, err := strconv.ParseBool(envOr("KILLSWITCH_ENABLED", "true"))
+	if err != nil {
+		return config{}, errors.New("KILLSWITCH_ENABLED must be true or false")
+	}
 	cfg := config{
 		server:     strings.TrimSpace(os.Getenv("L2TP_SERVER")),
 		username:   os.Getenv("L2TP_USERNAME"),
@@ -45,6 +50,7 @@ func loadConfig() (config, error) {
 		iface:      envOr("PPP_INTERFACE", "ppp0"),
 		healthAddr: envOr("HEALTH_ADDR", ":8080"),
 		mtu:        1410,
+		killSwitch: killSwitch,
 	}
 	if raw := os.Getenv("PPP_MTU"); raw != "" {
 		value, err := strconv.Atoi(raw)
@@ -58,6 +64,8 @@ func loadConfig() (config, error) {
 		return config{}, errors.New("L2TP_SERVER is required")
 	case !validServer(cfg.server):
 		return config{}, errors.New("L2TP_SERVER must be an IPv4 address or DNS hostname, without a scheme or port")
+	case cfg.killSwitch && net.ParseIP(cfg.server).To4() == nil:
+		return config{}, errors.New("KILLSWITCH_ENABLED requires L2TP_SERVER to be an IPv4 address; DNS is blocked until the VPN is connected")
 	case strings.TrimSpace(cfg.username) == "" || strings.ContainsAny(cfg.username, "\r\n\t"):
 		return config{}, errors.New("L2TP_USERNAME is required and must not contain control whitespace")
 	case cfg.password == "" || strings.ContainsAny(cfg.password, "\r\n\t"):
@@ -194,11 +202,24 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if !cfg.killSwitch {
+		if err := removeKillSwitch(); err != nil {
+			log.Fatalf("remove disabled kill switch: %v", err)
+		}
+	}
 	serverIP, err := resolveServer(cfg.server)
 	if err != nil {
 		log.Fatalf("resolve L2TP server: %v", err)
 	}
 	cfg.server = serverIP.String()
+	if cfg.killSwitch {
+		if err := installKillSwitch(cfg.iface, serverIP); err != nil {
+			log.Fatalf("install fail-closed kill switch: %v", err)
+		}
+		log.Printf("fail-closed kill switch enabled; only %s UDP/1701 and %s egress are allowed", serverIP, cfg.iface)
+	} else {
+		log.Print("WARNING: kill switch disabled; traffic may leave through the underlay when the VPN is down")
+	}
 	if err := writeConfig(cfg); err != nil {
 		log.Fatal(err)
 	}
@@ -290,6 +311,11 @@ func dial(ctx context.Context, name string) error {
 }
 
 func resolveServer(server string) (net.IP, error) {
+	if ip := net.ParseIP(server); ip != nil {
+		if ipv4 := ip.To4(); ipv4 != nil {
+			return ipv4, nil
+		}
+	}
 	addresses, err := net.LookupIP(server)
 	if err != nil {
 		return nil, fmt.Errorf("resolve %s: %w", server, err)
@@ -300,6 +326,75 @@ func resolveServer(server string) (net.IP, error) {
 		}
 	}
 	return nil, fmt.Errorf("%s has no IPv4 address; this client currently requires IPv4 L2TP", server)
+}
+
+func killSwitchRules(iface string, server net.IP, tableExists bool) (string, error) {
+	ip := server.To4()
+	if ip == nil {
+		return "", errors.New("kill switch requires an IPv4 L2TP server address")
+	}
+	if !strings.HasPrefix(iface, "ppp") || !validToken(iface) || len(iface) > 15 {
+		return "", errors.New("kill switch requires a valid PPP interface name")
+	}
+	tableCommand := "add table inet etherpilgrim\n"
+	if tableExists {
+		tableCommand = "delete table inet etherpilgrim\nadd table inet etherpilgrim\n"
+	}
+	return fmt.Sprintf(
+		tableCommand+
+			"add chain inet etherpilgrim output { type filter hook output priority -300; policy drop; }\n"+
+			"add rule inet etherpilgrim output oifname != %q udp dport 53 drop\n"+
+			"add rule inet etherpilgrim output oifname != %q tcp dport 53 drop\n"+
+			"add rule inet etherpilgrim output oifname \"lo\" accept\n"+
+			"add rule inet etherpilgrim output oifname %q accept\n"+
+			"add rule inet etherpilgrim output ip daddr %s udp dport 1701 accept\n",
+		iface,
+		iface,
+		iface,
+		ip.String(),
+	), nil
+}
+
+func nftTableExists() (bool, error) {
+	output, err := exec.Command("nft", "list", "tables").CombinedOutput()
+	if err != nil {
+		return false, fmt.Errorf("list nftables tables: %w (%s)", err, strings.TrimSpace(string(output)))
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.TrimSpace(line) == "table inet etherpilgrim" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func installKillSwitch(iface string, server net.IP) error {
+	exists, err := nftTableExists()
+	if err != nil {
+		return err
+	}
+	rules, err := killSwitchRules(iface, server, exists)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command("nft", "-f", "-")
+	cmd.Stdin = strings.NewReader(rules)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("apply nftables rules: %w (%s)", err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+func removeKillSwitch() error {
+	exists, err := nftTableExists()
+	if err != nil || !exists {
+		return err
+	}
+	cmd := exec.Command("nft", "delete", "table", "inet", "etherpilgrim")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("remove nftables rules: %w (%s)", err, strings.TrimSpace(string(output)))
+	}
+	return nil
 }
 
 func pinServerRoute(server net.IP) error {

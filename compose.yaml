@@ -26,4 +26,4 @@ services:
       retries: 3
     # En arbetslast kan dela den här nätverksnamnrymden med:
     # network_mode: "service:etherpilgrim"
-    # Arbetslastens standardrutt går då genom PPP-tunneln när den är ansluten.
+    # Behåll KILLSWITCH_ENABLED=true: underlay blockeras före anslutning och vid avbrott.

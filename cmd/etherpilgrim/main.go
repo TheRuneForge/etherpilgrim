@@ -191,8 +191,8 @@ func quote(value string) string {
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
-		if err := checkInterface(envOr("PPP_INTERFACE", "ppp0")); err != nil {
-			log.Print(err)
+		if err := checkTunnelReady(envOr("PPP_INTERFACE", "ppp0")); err != nil {
+			log.Print("PPP tunnel health check failed")
 			os.Exit(1)
 		}
 		return
@@ -209,14 +209,14 @@ func main() {
 	}
 	serverIP, err := resolveServer(cfg.server)
 	if err != nil {
-		log.Fatalf("resolve L2TP server: %v", err)
+		log.Fatal("resolve L2TP server failed")
 	}
 	cfg.server = serverIP.String()
 	if cfg.killSwitch {
 		if err := installKillSwitch(cfg.iface, serverIP); err != nil {
 			log.Fatalf("install fail-closed kill switch: %v", err)
 		}
-		log.Printf("fail-closed kill switch enabled; only %s UDP/1701 and %s egress are allowed", serverIP, cfg.iface)
+		log.Print("fail-closed kill switch enabled")
 	} else {
 		log.Print("WARNING: kill switch disabled; traffic may leave through the underlay when the VPN is down")
 	}
@@ -232,7 +232,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		if err := checkInterface(cfg.iface); err != nil {
+		if err := checkTunnelReady(cfg.iface); err != nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			return
 		}
@@ -261,7 +261,7 @@ func main() {
 	if err := cmd.Start(); err != nil {
 		log.Fatalf("start xl2tpd: %v", err)
 	}
-	log.Printf("xl2tpd started; connecting to %s", cfg.server)
+	log.Print("xl2tpd started; requesting L2TP connection")
 
 	if err := dial(ctx, cfg.name); err != nil && ctx.Err() == nil {
 		_ = cmd.Process.Kill()
@@ -435,13 +435,53 @@ func parseRoute(output string) (gateway, device string) {
 	return gateway, device
 }
 
+func checkTunnelReady(name string) error {
+	if err := checkInterface(name); err != nil {
+		return err
+	}
+	output, err := exec.Command("ip", "-4", "route", "show", "default").Output()
+	if err != nil {
+		return errors.New("could not inspect IPv4 default route")
+	}
+	return validateDefaultRoute(name, string(output))
+}
+
+func validateDefaultRoute(name, output string) error {
+	devices := defaultRouteDevices(output)
+	if len(devices) == 0 {
+		return errors.New("IPv4 default route is missing")
+	}
+	for _, device := range devices {
+		if device != name {
+			return errors.New("IPv4 default route does not use the PPP interface")
+		}
+	}
+	return nil
+}
+
+func defaultRouteDevices(output string) []string {
+	var devices []string
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || fields[0] != "default" {
+			continue
+		}
+		_, device := parseRoute(line)
+		if device == "" {
+			return append(devices, "")
+		}
+		devices = append(devices, device)
+	}
+	return devices
+}
+
 func checkInterface(name string) error {
 	iface, err := net.InterfaceByName(name)
 	if err != nil {
-		return fmt.Errorf("PPP interface %s is not present", name)
+		return errors.New("PPP interface is not present")
 	}
 	if iface.Flags&net.FlagUp == 0 {
-		return fmt.Errorf("PPP interface %s is down", name)
+		return errors.New("PPP interface is down")
 	}
 	return nil
 }

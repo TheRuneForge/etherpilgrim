@@ -1,6 +1,6 @@
 # etherpilgrim
 
-En liten Docker-baserad L2TP-klient, skriven i Go och paketerad i en Alpine-baserad container.
+En liten Docker-baserad L2TP-klient, skriven i Go och paketerad i en Alpine-baserad runtime-container.
 
 ## Status
 
@@ -42,7 +42,7 @@ docker compose logs -f etherpilgrim
 ```
 
 Hälsokontrollen rapporterar friskt endast när det konfigurerade PPP-gränssnittet
-(standard `ppp0`) finns och är aktivt. HTTP-endpointen för hälsa lyssnar på
+(standard `ppp0`) finns och är aktivt samt alla IPv4-standardrutter använder PPP-gränssnittet. HTTP-endpointen för hälsa lyssnar på
 port 8080 inne i containern. Exemplet publicerar inte porten till värden.
 
 En arbetslast som ska använda VPN-anslutningen kan dela klientens

@@ -138,7 +138,7 @@ func writeConfigAt(cfg config, root string) error {
 	}
 
 	xl2tpd := fmt.Sprintf("[global]\n\n[lac %s]\nlns = %s\nredial = yes\nredial timeout = 15\npppoptfile = %s\n", cfg.name, cfg.server, pppOptionsPath)
-	pppOptions := fmt.Sprintf("name %s\nuser %s\npassword %s\nnoauth\nmtu %d\nmru %d\ndefaultroute\nreplacedefaultroute\nusepeerdns\npersist\nholdoff 5\nmaxfail 0\nlcp-echo-interval 30\nlcp-echo-failure 4\nlock\n", quote(cfg.username), quote(cfg.username), quote(cfg.password), cfg.mtu, cfg.mtu)
+	pppOptions := fmt.Sprintf("name %s\nifname %s\nuser %s\npassword %s\nnoauth\nmtu %d\nmru %d\ndefaultroute\nreplacedefaultroute\nusepeerdns\npersist\nholdoff 5\nmaxfail 0\nlcp-echo-interval 30\nlcp-echo-failure 4\nlock\n", quote(cfg.username), cfg.iface, quote(cfg.username), quote(cfg.password), cfg.mtu, cfg.mtu)
 
 	for _, path := range []string{pathFor(chapSecretsPath), pathFor(papSecretsPath)} {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {

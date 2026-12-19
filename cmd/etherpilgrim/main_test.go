@@ -148,7 +148,7 @@ func TestWriteConfigStoresLiteralPasswordPrivately(t *testing.T) {
 		}
 	}
 
-	cfg := config{server: "192.0.2.1", username: "vpn-user", password: "@/missing-password", name: "etherpilgrim", mtu: 1410}
+	cfg := config{server: "192.0.2.1", username: "vpn-user", password: "@/missing-password", name: "etherpilgrim", iface: "ppp1", mtu: 1410}
 	if err := writeConfigAt(cfg, root); err != nil {
 		t.Fatalf("writeConfigAt() error = %v", err)
 	}
@@ -164,7 +164,7 @@ func TestWriteConfigStoresLiteralPasswordPrivately(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`user "vpn-user"`, `password "@/missing-password"`, "replacedefaultroute"} {
+	for _, want := range []string{`user "vpn-user"`, `password "@/missing-password"`, "ifname ppp1", "replacedefaultroute"} {
 		if !strings.Contains(string(options), want) {
 			t.Errorf("PPP options do not contain %q: %s", want, options)
 		}
@@ -229,17 +229,17 @@ func TestKillSwitchRulesFailClosed(t *testing.T) {
 		{name: "existing table", tableExists: true, wantTable: "delete table inet etherpilgrim"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			rules, err := killSwitchRules("ppp0", net.ParseIP("192.0.2.1"), test.tableExists)
+			rules, err := killSwitchRules("ppp1", net.ParseIP("192.0.2.1"), test.tableExists)
 			if err != nil {
 				t.Fatalf("killSwitchRules() error = %v", err)
 			}
 			for _, want := range []string{
 				test.wantTable,
 				"add chain inet etherpilgrim output { type filter hook output priority -300; policy drop; }",
-				"oifname != \"ppp0\" udp dport 53 drop",
-				"oifname != \"ppp0\" tcp dport 53 drop",
+				"oifname != \"ppp1\" udp dport 53 drop",
+				"oifname != \"ppp1\" tcp dport 53 drop",
 				"oifname \"lo\" accept",
-				"oifname \"ppp0\" accept",
+				"oifname \"ppp1\" accept",
 				"ip daddr 192.0.2.1 udp dport 1701 accept",
 			} {
 				if !strings.Contains(rules, want) {

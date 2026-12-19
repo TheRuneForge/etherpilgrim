@@ -5,9 +5,12 @@ COPY go.mod ./
 COPY cmd ./cmd
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/etherpilgrim ./cmd/etherpilgrim
 
-FROM alpine:3.23
+FROM ubuntu:26.04
 
-RUN apk add --no-cache xl2tpd ppp iproute2 nftables ca-certificates && mkdir -p /etc/xl2tpd /etc/ppp /run/xl2tpd
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates iproute2 nftables ppp xl2tpd \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /etc/xl2tpd /etc/ppp /run/xl2tpd
 
 COPY --from=build /out/etherpilgrim /usr/local/bin/etherpilgrim
 

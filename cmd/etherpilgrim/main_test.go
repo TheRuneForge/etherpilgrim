@@ -286,3 +286,48 @@ func TestCheckInterface(t *testing.T) {
 		t.Fatal("expected missing interface to be unhealthy")
 	}
 }
+
+func TestDefaultRouteDevices(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  []string
+	}{
+		{name: "PPP default route", input: "default dev ppp0 scope link\n", want: []string{"ppp0"}},
+		{name: "PPP default route with gateway", input: "default via 10.0.0.1 dev ppp0 proto static metric 50\n", want: []string{"ppp0"}},
+		{name: "underlay default route", input: "default via 172.18.0.1 dev eth0\n", want: []string{"eth0"}},
+		{name: "multiple default routes", input: "default dev ppp0 scope link\ndefault via 172.18.0.1 dev eth0 metric 100\n", want: []string{"ppp0", "eth0"}},
+		{name: "no default route", input: "192.0.2.0/24 dev eth0\n", want: nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := defaultRouteDevices(test.input)
+			if strings.Join(got, ",") != strings.Join(test.want, ",") {
+				t.Fatalf("defaultRouteDevices() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestValidateDefaultRoute(t *testing.T) {
+	tests := []struct {
+		name    string
+		output  string
+		wantErr bool
+	}{
+		{name: "PPP is the only default route", output: "default dev ppp0 scope link\n"},
+		{name: "PPP default route with gateway", output: "default via 10.0.0.1 dev ppp0 proto static metric 50\n"},
+		{name: "underlay is the default route", output: "default via 172.18.0.1 dev eth0\n", wantErr: true},
+		{name: "underlay default route remains", output: "default dev ppp0 scope link\ndefault via 172.18.0.1 dev eth0 metric 100\n", wantErr: true},
+		{name: "default route has no device", output: "default via 172.18.0.1\n", wantErr: true},
+		{name: "no default route", output: "192.0.2.0/24 dev eth0\n", wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := validateDefaultRoute("ppp0", test.output)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("validateDefaultRoute() error = %v, wantErr %v", err, test.wantErr)
+			}
+		})
+	}
+}

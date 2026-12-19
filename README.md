@@ -1,6 +1,6 @@
 # etherpilgrim
 
-En liten Docker-baserad L2TP-klient, skriven i Go och paketerad i en Ubuntu-baserad runtime-container.
+En liten Docker-baserad L2TP-klient, skriven i Go och paketerad i en Alpine-baserad runtime-container.
 
 ## Status
 

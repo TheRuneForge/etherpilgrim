@@ -20,7 +20,7 @@ Klienten använder xl2tpd och PPP för vanlig L2TP. L2TP/IPsec ingår inte.
 | cmd/etherpilgrim/main.go | Konfiguration, klientstart, rutter, nftables-regler och hälsokontroll. |
 | cmd/etherpilgrim/main_test.go | Enhets- och konfigurationstester. |
 | go.mod | Go-modul och språkversion. |
-| Dockerfile | Alpine-baserat Go-byggsteg och Ubuntu 26.04-runtime med APT-paket. |
+| Dockerfile | Alpine-baserat Go-byggsteg och Alpine 3.25-runtime med APK-paket. |
 | compose.yaml | Container, miljövariabler, capabilities, PPP-enhet och hälsokontroll. |
 | .github/workflows/ | Repositoryts GitHub Actions-workflows. |
 | README.md, SECURITY.md, LICENSE | Projektdokumentation, säkerhetsrapportering och licens. |

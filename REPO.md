@@ -1,33 +1,31 @@
 # REPO.md
 
-Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i
-AGENTS.md.
+Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i `AGENTS.md` och läggs inte till eller åsidosätts här.
 
 ## Om repositoryt
 
-etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container.
-Klienten använder xl2tpd och PPP för vanlig L2TP. L2TP/IPsec ingår inte.
+etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container. Klienten använder xl2tpd och PPP för vanlig L2TP. L2TP/IPsec ingår inte.
 
-- Språk: Go.
-- Modul och Go-version: enligt go.mod.
-- Standardbranch: main.
-- Containerbygge och körning: Dockerfile och compose.yaml.
+- Språk: Go enligt `go.mod` (Go 1.26). Inga beroenden utöver standardbiblioteket.
+- Containerbygget använder `golang:1.26-alpine` och `alpine:3.25`.
+- Standardbranch: `main`.
 
 ## Struktur
 
 | Sökväg | Innehåll |
-| --- | --- |
-| cmd/etherpilgrim/main.go | Konfiguration, klientstart, rutter, nftables-regler och hälsokontroll. |
-| cmd/etherpilgrim/main_test.go | Enhets- och konfigurationstester. |
-| go.mod | Go-modul och språkversion. |
-| Dockerfile | Alpine-baserat Go-byggsteg och Alpine 3.25-runtime med APK-paket. |
-| compose.yaml | Container, miljövariabler, capabilities, PPP-enhet och hälsokontroll. |
-| .github/workflows/ | Repositoryts GitHub Actions-workflows. |
-| README.md, SECURITY.md, LICENSE | Projektdokumentation, säkerhetsrapportering och licens. |
+|---|---|
+| `cmd/etherpilgrim/main.go` | Konfiguration, klientstart, rutter, nftables-regler och hälsokontroll. |
+| `cmd/etherpilgrim/main_test.go` | Enhets- och konfigurationstester. |
+| `go.mod` | Go-modul och språkversion. |
+| `Dockerfile`, `.dockerignore` | Alpine-baserat Go-byggsteg, Alpine 3.25-runtime med APK-paket och byggkontext. |
+| `compose.yaml` | Container, miljövariabler, capabilities, PPP-enhet och hälsokontroll. |
+| `renovate.json` | Renovate-konfiguration för beroendeuppdateringar. |
+| `.github/workflows/` | Dependabot-automerge och `actions.lock`. Ingen workflow kör kontrollerna nedan. |
+| `README.md`, `SECURITY.md`, `LICENSE` | Projektdokumentation, säkerhetsrapportering och licens. |
 
 ## Lokala kontroller
 
-Kör från repositoryts rot:
+Repositoryt har ingen CI-workflow som kör tester eller bygge. Kontrollerna körs lokalt från repositoryts rot:
 
 ```sh
 test -z "$(gofmt -l .)"
@@ -39,20 +37,26 @@ docker compose config --quiet
 docker build --tag etherpilgrim:local .
 ```
 
-Go-kontrollerna kräver ingen aktiv L2TP-server. Compose-kontrollen kräver
-Docker Compose v2 och att obligatoriska miljövariabler är tillgängliga.
-Containerbygget kräver åtkomst till de basimages och paketkällor som
-Dockerfile anger.
+Go-kontrollerna kräver ingen aktiv L2TP-server. Compose-kontrollen kräver Docker Compose v2 och att obligatoriska miljövariabler är tillgängliga. Containerbygget kräver åtkomst till de basimages och paketkällor som `Dockerfile` anger.
+
+### Skannrar
+
+Repositoryt definierar inga workflows för säkerhets-, beroende- eller hemlighetsskanning. Skanning som körs på GitHub är inställningar utanför repositoryt och beskrivs inte här.
+
+## Verktygskedja
+
+Ingen CI installerar verktyg. Lokalt krävs Go 1.26 och Docker med Compose v2.
 
 ## Konfiguration och säkerhet
 
-- Lägg anslutningsuppgifter i en lokal .env bredvid compose.yaml.
-  Filen ska inte checkas in.
-- Compose kräver L2TP_SERVER, L2TP_USERNAME och L2TP_PASSWORD.
-- KILLSWITCH_ENABLED är true som standard. När skyddet är aktivt
-  krävs en numerisk IPv4-adress i L2TP_SERVER.
-- Containern använder NET_ADMIN och /dev/ppp för PPP och nftables.
-  Ge inte ytterligare behörigheter utan ett konkret behov.
-- Healthcheck använder klientens healthcheck-kommando. Port 8080
-  exponeras inte av exempelkonfigurationen.
+- Lägg anslutningsuppgifter i en lokal `.env` bredvid `compose.yaml`. Filen är ignorerad av Git och ska inte checkas in.
+- Compose kräver `L2TP_SERVER`, `L2TP_USERNAME` och `L2TP_PASSWORD`.
+- `KILLSWITCH_ENABLED` är `true` som standard. När skyddet är aktivt krävs en numerisk IPv4-adress i `L2TP_SERVER`.
+- Containern använder `NET_ADMIN` och `/dev/ppp` för PPP och nftables och släpper övriga capabilities. Ge inte ytterligare behörigheter utan ett konkret behov.
+- Healthcheck använder klientens healthcheck-kommando. `HEALTH_ADDR` är `:8080` som standard och `compose.yaml` publicerar ingen port.
 - Projektet ändrar inte värdsystemets rutter eller brandväggsregler.
+
+## Versioner, releaser och beroenden
+
+- Beroendeuppdateringar hanteras av Renovate (`renovate.json`). `dependabot-automerge.yml` finns, men ingen `dependabot.yml`.
+- `.github/workflows/actions.lock` skapas av `gh actions-lock` och redigeras inte för hand.

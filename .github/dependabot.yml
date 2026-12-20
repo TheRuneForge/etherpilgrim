@@ -9,3 +9,50 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    labels:
+      - dependencies
+    assignees:
+      - DataRunesmith
+      - CampfireQueen
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      intervall: "weekly"
+    labels:
+      - dependencies
+    assignees:
+      - DataRunesmith
+      - CampfireQueen
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      intervall: "weekly"
+    labels:
+      - dependencies
+    assignees:
+      - DataRunesmith
+      - CampfireQueen
+    commit-message:
+      prefix: chore
+      include: scope
+      
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      intervall: "weekly"
+    labels:
+      - dependencies
+    assignees:
+      - DataRunesmith
+      - CampfireQueen
+    commit-message:
+      prefix: chore
+      include: scope

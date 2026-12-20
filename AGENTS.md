@@ -54,13 +54,13 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 - Signera varje commit med en kryptografiskt giltig signatur. Behåll `commit.gpgsign=true` och använd konfigurerat signeringsformat och konfigurerad nyckel.
 - Skapa eller pusha aldrig en osignerad commit.
 - **Före push:** verifiera varje ny commit lokalt med `git verify-commit`.
-- **Arbete sker lokalt och push är sista steget.** Kör `git fetch origin` omedelbart före varje push. Om målbranchen har flyttat sig sedan den lokala branchen senast integrerades, merga in den senast observerade målbranchen lokalt och kör berörda kontroller före push. Detta är en ögonblicksbild: målbranchen kan flyttas igen när som helst. Påstå därför aldrig att en push garanterar att PR-branchen är baserad på den senaste målbranchen. GitHubs konfigurerade merge-skydd avgör om branchen fortfarande är mergebar. Jaga inte en målbranch som fortsätter att flyttas.
+- **Arbete sker lokalt och push är sista steget.** Kör `git fetch origin` omedelbart före varje push. Har målbranchen flyttat sig, merga in den lokalt innan du pushar (se Pull requests, punkt 13), så att pushen landar på senaste målbranch.
 - **Efter push:** bekräfta via GitHubs API att `verification.verified=true` för commitsen. Avviker resultatet ska agenten stoppa och rapportera.
 - Är signering eller verifiering otillgänglig, stoppa och rapportera hindret. Kringgå aldrig krav på signatur.
 
 ## Pull requests
 
-1. **Öppna varje ändring som Draft-PR.** Draft är fasen för aktiv implementation och författarens egen validering.
+1. **Öppna varje ändring som Draft-PR.** Draft är fasen för aktiv implementation och författarens egen validering. Sätt alltid assignees till DataRunesmith och CampfireQueen på varje PR och issue som agenten skapar.
 2. **Under Draft:**
    - Granska hela ändringen och relevant omgivande implementation.
    - Kör fokuserade lokala tester och kontroller när de ger användbar återkoppling.
@@ -133,8 +133,8 @@ Följ ägarens instruktioner och den aktuella uppgiftens omfattning. Gör inga o
 11. **Orelaterat arbete** hålls utanför en befintlig PR och hör hemma i en separat Draft-PR. Skapa inga dubbletter av PR:er och flytta inte ofullbordat arbete bara för att slippa slutföra den pågående PR:en.
 12. **Skriv aldrig om historik och force-pusha aldrig, varken lokalt, via API eller via GitHubs rebase-variant av “Update branch”.** Upptäcks en defekt efter merge, åtgärda den med en ny korrigerande PR.
 13. **Använd squash auto-merge som enda merge-strategi för PR:er.** Låt GitHubs skydd upprätthålla krav på granskningar och kontroller.
-    - **Uppdatering av egen branch:** kör `git fetch origin` före push. Har målbranchen flyttat sig sedan den lokala branchen senast integrerades, merga in den senast observerade målbranchen lokalt, lös eventuella konflikter, kör berörda kontroller och pusha vanligt. Merge-commiten ska vara signerad och verifierad och försvinner vid squash. Rebasa aldrig och använd inte rebase-varianten av “Update branch”. En fetch är endast en ögonblicksbild; målbranchen kan flyttas igen mellan fetch, merge och push eller efter push. Instruktionen garanterar därför inte att PR-branchen alltid ligger på den senaste målbranchen. Jaga inte samtidiga uppdateringar. GitHubs konfigurerade merge-skydd avgör om en föråldrad branch får mergas. **Efter Ready:** uppdatera endast när skyddet kräver det, när det finns konflikter eller när målbranchens ändringar påverkar det som validerats. Återgå då först till Draft enligt punkt 9, uppdatera lokalt och gör ny slutvalidering.
-    - **Reserv:** är branchen eller historiken obrukbar, bevara den befintliga PR:en och fjärrbranchen. Säkerhetskopiera arbetet till en separat plats och verifiera att kopian motsvarar exakt den commit-SHA som ska ersättas. Skapa vid behov en ny branch från aktuell målbranch och återför det verifierade arbetet till en ny Draft-PR som länkar till den gamla. Stäng inte den gamla PR:en och radera inte dess fjärrbranch. Endast ägaren beslutar om och när den gamla PR:en eller branchen ska tas bort. För över revisionsankaret till ersättnings-PR:en. Commits signeras och pushas vanligt.
+    - **Uppdatering av egen branch:** standard är att köra `git fetch origin` omedelbart före varje push (se Commits). Har målbranchen flyttat sig, merga in den lokalt (`git merge origin/main`, där `main` ersätts av den faktiska målbranchen), lös konflikter, kör berörda kontroller och pusha vanligt. Det motsvarar knappen “Update branch” i GitHub (merge-varianten) och blir en vanlig fast-forward-push utan force eller omskriven historik. `gh pr update-branch` gör samma sak på GitHubs sida men kräver därefter `git pull`, så föredra den lokala varianten där valideringen sker lokalt. Merge-commiten ska vara signerad och verifierad och försvinner vid squash. Rebasa aldrig och använd inte rebase-varianten av “Update branch”. **Efter Ready:** uppdatera endast när skyddet kräver att branchen är uppdaterad, när det finns konflikter eller när målbranchens ändringar påverkar det som validerats, annars lämnas branchen som den är. Uppdateringen sker då enligt punkt 9: först tillbaka till Draft, sedan uppdatering och ny slutvalidering på det nya huvudet. Flyttar målbranchen sig precis mellan fetch och push är det ett undantag som hanteras där och då (fetch, merge, pusha igen), inte ett skäl att stanna. Uppdatera och gå vidare utan att fråga ägaren.
+    - **Reserv:** är branchen eller historiken obrukbar, spara arbetet utanför repositoryts arbetskatalog, stäng PR:en, ta bort remote-branchen, skapa en ny branch från aktuell målbranch, lägg tillbaka arbetet och öppna en ny Draft-PR som länkar till den gamla. För över revisionsankaret till den nya PR:en och fortsätt direkt. Commits signeras och pushas vanligt.
 14. **Lägg inte till merge queue eller `merge_group`-triggers** om inte ägaren uttryckligen ber om det.
 15. **Titel och squash-commit:** PR-titeln blir commit-ämnet vid squash och ska därför följa samma krav som commits (Conventional Commits, imperativ form, högst 72 tecken). Kontrollera att repositoryts squash-inställning använder PR-titeln.
 
@@ -221,12 +221,12 @@ Zensical är ett uttryckligt undantag från APT-kravet i de repositories där de
 
 Där ett repository använder Zensical:
 
+- Konfigurationen heter `zensical.toml`. Använd inte `mkdocs.yml`.
 - Installera det från PyPI i en isolerad `.venv-docs`.
 - Lås det i `requirements-docs.txt` med exakt version och hashar, och installera med `--require-hashes`.
 - Generera `requirements-docs.txt` med hashar för alla beroenden, även transitiva (till exempel med `pip-compile --generate-hashes`), annars misslyckas installationen med `--require-hashes`.
 - Python och virtuell miljö-basen ska fortfarande komma från Ubuntu APT.
 - Undantaget gäller endast Zensical. Generalisera det inte till andra paket eller verktyg.
-- Repositories som använder MkDocs Material från Ubuntu APT använder inte detta undantag.
 
 ## Filer och dokumentation
 

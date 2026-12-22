@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -325,17 +326,40 @@ func TestValidateDefaultRoute(t *testing.T) {
 }
 
 func TestRemoveDefaultRoutes(t *testing.T) {
-	remaining := 2
-	err := removeDefaultRoutes(func(args ...string) (string, error) {
-		switch args[2] {
-		case "del":
-			remaining--
-		case "show":
-			return strings.Repeat("default dev eth0\n", remaining), nil
-		}
-		return "", nil
+	tests := []struct {
+		name    string
+		routes  int
+		wantErr bool
+	}{
+		{name: "none", routes: 0},
+		{name: "two", routes: 2},
+		{name: "at the limit", routes: 16},
+		{name: "over the limit", routes: 17, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			remaining := test.routes
+			err := removeDefaultRoutes(func(args ...string) (string, error) {
+				switch args[2] {
+				case "del":
+					remaining--
+				case "show":
+					return strings.Repeat("default dev eth0\n", remaining), nil
+				}
+				return "", nil
+			})
+			if (err != nil) != test.wantErr {
+				t.Fatalf("removeDefaultRoutes() error = %v, remaining = %d", err, remaining)
+			}
+		})
+	}
+}
+
+func TestRemoveDefaultRoutesReportsListOutput(t *testing.T) {
+	err := removeDefaultRoutes(func(...string) (string, error) {
+		return "permission denied\n", errors.New("exit status 1")
 	})
-	if err != nil || remaining != 0 {
-		t.Fatalf("removeDefaultRoutes() error = %v, remaining = %d", err, remaining)
+	if err == nil || !strings.Contains(err.Error(), "permission denied") {
+		t.Fatalf("removeDefaultRoutes() error = %v", err)
 	}
 }

@@ -227,6 +227,14 @@ func main() {
 		log.Fatalf("remove underlay default route: %v", err)
 	}
 
+	if err := runClient(cfg.name); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// runClient kör xl2tpd tills klienten stoppas. Fel returneras i stället för att
+// avsluta processen, så att de uppskjutna anropen körs.
+func runClient(name string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -234,14 +242,14 @@ func main() {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
-		log.Fatalf("start xl2tpd: %v", err)
+		return fmt.Errorf("start xl2tpd: %w", err)
 	}
 	log.Print("xl2tpd started; requesting L2TP connection")
 
-	if err := dial(ctx, cfg.name); err != nil && ctx.Err() == nil {
+	if err := dial(ctx, name); err != nil && ctx.Err() == nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		log.Fatal(err)
+		return err
 	}
 
 	waitErr := make(chan error, 1)
@@ -257,9 +265,10 @@ func main() {
 		}
 	case err := <-waitErr:
 		if err != nil {
-			log.Fatalf("xl2tpd exited: %v", err)
+			return fmt.Errorf("xl2tpd exited: %w", err)
 		}
 	}
+	return nil
 }
 
 func dial(ctx context.Context, name string) error {
@@ -376,19 +385,22 @@ func pinServerRoute(server net.IP) error {
 // lägger sin rutt efter befintliga rutter med samma metric, så annars används
 // aldrig tunneln.
 func removeDefaultRoutes(run func(args ...string) (string, error)) error {
-	for range 16 {
+	const maxDeletions = 16
+	for deleted := 0; ; deleted++ {
 		output, err := run("-4", "route", "show", "default")
 		if err != nil {
-			return fmt.Errorf("list default routes: %w", err)
+			return fmt.Errorf("list default routes: %w (%s)", err, strings.TrimSpace(output))
 		}
 		if strings.TrimSpace(output) == "" {
 			return nil
+		}
+		if deleted == maxDeletions {
+			return fmt.Errorf("default routes remain after %d deletions", maxDeletions)
 		}
 		if output, err := run("-4", "route", "del", "default"); err != nil {
 			return fmt.Errorf("delete default route: %w (%s)", err, strings.TrimSpace(output))
 		}
 	}
-	return errors.New("default routes remain after 16 deletions")
 }
 
 func runIP(args ...string) (string, error) {

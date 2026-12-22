@@ -5,6 +5,8 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/dependabot-automerge.yml':
         - 'dependabot/fetch-metadata@v3.1.0'
+    '.github/workflows/release-please.yml':
+        - 'googleapis/release-please-action@v5.0.2'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
@@ -24,3 +26,8 @@ dependencies:
         commit: 'sha1-25dd0e34f4fe68f24cc83900b1fe3fe149efef98'
         owner_id: 27347476
         repo_id: 371068214
+    'googleapis/release-please-action@v5.0.2':
+        ref: 'v5.0.2'
+        commit: 'sha1-668c1de704f17c706ec89857d41bc761a4835d9a'
+        owner_id: 16785467
+        repo_id: 262236530

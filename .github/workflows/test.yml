@@ -1,0 +1,39 @@
+name: Test
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  kontroll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Commit-SHA för actions är låsta i actions.lock.
+      - uses: actions/checkout@v7.0.1 # nosemgrep
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7.1.0 # nosemgrep
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+      - run: docker compose config --quiet
+        env:
+          L2TP_SERVER: 192.0.2.1
+          L2TP_USERNAME: ci
+          L2TP_PASSWORD: ci
+
+      - run: docker build --tag etherpilgrim:ci .

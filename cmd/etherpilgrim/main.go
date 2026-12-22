@@ -41,41 +41,70 @@ func loadConfig() (config, error) {
 	if err != nil {
 		return config{}, errors.New("KILLSWITCH_ENABLED must be true or false")
 	}
+	mtu, err := parseMTU(os.Getenv("PPP_MTU"))
+	if err != nil {
+		return config{}, err
+	}
 	cfg := config{
 		server:     strings.TrimSpace(os.Getenv("L2TP_SERVER")),
 		username:   os.Getenv("L2TP_USERNAME"),
 		password:   os.Getenv("L2TP_PASSWORD"),
 		name:       envOr("L2TP_NAME", "etherpilgrim"),
 		iface:      envOr("PPP_INTERFACE", "ppp0"),
-		mtu:        1410,
+		mtu:        mtu,
 		killSwitch: killSwitch,
 	}
-	if raw := os.Getenv("PPP_MTU"); raw != "" {
-		value, err := strconv.Atoi(raw)
-		if err != nil || value < 576 || value > 1500 {
-			return config{}, fmt.Errorf("PPP_MTU must be an integer between 576 and 1500")
+	for _, validate := range []func(config) error{validateEndpoint, validateCredentials, validateNames} {
+		if err := validate(cfg); err != nil {
+			return config{}, err
 		}
-		cfg.mtu = value
-	}
-	switch {
-	case cfg.server == "":
-		return config{}, errors.New("L2TP_SERVER is required")
-	case !validServer(cfg.server):
-		return config{}, errors.New("L2TP_SERVER must be an IPv4 address or DNS hostname, without a scheme or port")
-	case cfg.killSwitch && net.ParseIP(cfg.server).To4() == nil:
-		return config{}, errors.New("KILLSWITCH_ENABLED requires L2TP_SERVER to be an IPv4 address; DNS is blocked until the VPN is connected")
-	case strings.TrimSpace(cfg.username) == "" || strings.ContainsAny(cfg.username, "\r\n\t"):
-		return config{}, errors.New("L2TP_USERNAME is required and must not contain control whitespace")
-	case cfg.password == "" || strings.ContainsAny(cfg.password, "\r\n\t"):
-		return config{}, errors.New("L2TP_PASSWORD is required and must not contain control whitespace")
-	case len(cfg.name) > 99:
-		return config{}, errors.New("L2TP_NAME får vara högst 99 byte")
-	case !validToken(cfg.name):
-		return config{}, errors.New("L2TP_NAME får endast innehålla bokstäver, siffror, punkt, understreck och bindestreck")
-	case !validPPPInterface(cfg.iface):
-		return config{}, errors.New("PPP_INTERFACE must be a valid PPP interface name, for example ppp0")
 	}
 	return cfg, nil
+}
+
+func parseMTU(raw string) (int, error) {
+	if raw == "" {
+		return 1410, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 576 || value > 1500 {
+		return 0, errors.New("PPP_MTU must be an integer between 576 and 1500")
+	}
+	return value, nil
+}
+
+func validateEndpoint(cfg config) error {
+	switch {
+	case cfg.server == "":
+		return errors.New("L2TP_SERVER is required")
+	case !validServer(cfg.server):
+		return errors.New("L2TP_SERVER must be an IPv4 address or DNS hostname, without a scheme or port")
+	case cfg.killSwitch && net.ParseIP(cfg.server).To4() == nil:
+		return errors.New("KILLSWITCH_ENABLED requires L2TP_SERVER to be an IPv4 address; DNS is blocked until the VPN is connected")
+	}
+	return nil
+}
+
+func validateCredentials(cfg config) error {
+	switch {
+	case strings.TrimSpace(cfg.username) == "" || strings.ContainsAny(cfg.username, "\r\n\t"):
+		return errors.New("L2TP_USERNAME is required and must not contain control whitespace")
+	case cfg.password == "" || strings.ContainsAny(cfg.password, "\r\n\t"):
+		return errors.New("L2TP_PASSWORD is required and must not contain control whitespace")
+	}
+	return nil
+}
+
+func validateNames(cfg config) error {
+	switch {
+	case len(cfg.name) > 99:
+		return errors.New("L2TP_NAME får vara högst 99 byte")
+	case !validToken(cfg.name):
+		return errors.New("L2TP_NAME får endast innehålla bokstäver, siffror, punkt, understreck och bindestreck")
+	case !validPPPInterface(cfg.iface):
+		return errors.New("PPP_INTERFACE must be a valid PPP interface name, for example ppp0")
+	}
+	return nil
 }
 
 func validServer(value string) bool {

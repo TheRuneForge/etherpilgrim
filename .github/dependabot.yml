@@ -9,6 +9,8 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     assignees:
@@ -21,7 +23,9 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      intervall: "weekly"
+      interval: "weekly"
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     assignees:
@@ -34,7 +38,9 @@ updates:
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      intervall: "weekly"
+      interval: "weekly"
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     assignees:
@@ -47,7 +53,9 @@ updates:
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
-      intervall: "weekly"
+      interval: "weekly"
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     assignees:

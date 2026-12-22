@@ -42,13 +42,19 @@ docker compose logs -f etherpilgrim
 ```
 
 Hälsokontrollen rapporterar friskt endast när det konfigurerade PPP-gränssnittet
-(standard `ppp0`) finns och är aktivt samt alla IPv4-standardrutter använder PPP-gränssnittet. HTTP-endpointen för hälsa lyssnar på
-port 8080 inne i containern. Exemplet publicerar inte porten till värden.
+(standard `ppp0`) finns och är aktivt samt alla IPv4-standardrutter använder PPP-gränssnittet. Status
+visas med `docker compose ps`.
 
 En arbetslast som ska använda VPN-anslutningen kan dela klientens
-nätverksnamnrymd med `network_mode: "service:etherpilgrim"`. PPP ersätter den
-befintliga standardrutten. En separat /32-route håller trafiken till
-L2TP-servern på den ursprungliga nätverksvägen. När kill switch är aktiverad
+nätverksnamnrymd med `network_mode: "service:etherpilgrim"`. Klienten tar bort den
+befintliga standardrutten vid start, och PPP lägger till en ny när tunneln är
+uppe. En separat /32-route håller trafiken till L2TP-servern på den
+ursprungliga nätverksvägen. Utan tunnel finns därför ingen IPv4-standardrutt,
+även när kill switch är avstängd.
+Klienten förutsätter en ny nätverksnamnrymd vid varje start, som Docker Compose
+ger. Överlever namnrymden en omstart, till exempel i en pod, saknas
+standardrutten redan. Ruttändringarna gäller bara IPv4. Med avstängd kill switch
+kan IPv6-trafik därför gå utanför tunneln. När kill switch är aktiverad
 måste servern anges som en numerisk IPv4-adress. Värdnamn kan endast användas
 när kill switch uttryckligen har stängts av.
 
@@ -77,7 +83,9 @@ KILLSWITCH_ENABLED=false
 Kill switch gäller även andra containrar som delar klientens nätverksnamnrymd
 via `network_mode: "service:etherpilgrim"`. Starta sådana arbetslaster först
 när klienten är frisk. Ge dem inte `NET_ADMIN`, eftersom den behörigheten kan
-användas för att ändra brandväggsreglerna.
+användas för att ändra brandväggsreglerna. Ta även bort `NET_RAW`, som Docker ger
+som standard, med `cap_drop: [NET_RAW]`. Råa paketsocketar kan annars gå förbi
+reglerna.
 
 Skyddet gäller utgående trafik från den delade nätverksnamnrymden. Det ändrar
 inte värdens brandvägg eller trafik i andra nätverksnamnrymder.
@@ -92,7 +100,6 @@ inte värdens brandvägg eller trafik i andra nätverksnamnrymder.
 | `L2TP_NAME` | nej | `etherpilgrim` | Lokalt xl2tpd-anslutningsnamn, högst 99 byte. |
 | `PPP_INTERFACE` | nej | `ppp0` | PPP-gränssnitt som hälsokontrollen kontrollerar. |
 | `PPP_MTU` | nej | `1410` | PPP MTU/MRU, 576–1500. |
-| `HEALTH_ADDR` | nej | `:8080` | Adress för HTTP-hälsokontrollen. |
 | `KILLSWITCH_ENABLED` | nej | `true` | Blockera all utgående trafik utom loopback, PPP och L2TP till servern. |
 
 ## Säkerhetsnoteringar
@@ -104,8 +111,6 @@ inte värdens brandvägg eller trafik i andra nätverksnamnrymder.
 - Inloggningsuppgifter skrivs endast till
   `/etc/ppp/options.etherpilgrim` i containern med rättigheten `0600`.
   Föråldrade PAP/CHAP-hemlighetsfiler tas bort.
-- Publicera inte port 8080 utanför ett betrott nätverk. Den är avsedd för
-  lokala hälsokontroller.
 - Ingen Docker-socket monteras i containern.
 - Projektet ändrar inte värdens rutter eller brandväggsregler automatiskt.
 

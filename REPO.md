@@ -20,12 +20,12 @@ etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container. Kli
 | `Dockerfile`, `.dockerignore` | Alpine-baserat Go-byggsteg, Alpine 3.25-runtime med APK-paket och byggkontext. |
 | `compose.yaml` | Container, miljövariabler, capabilities, PPP-enhet och hälsokontroll. |
 | `renovate.json` | Renovate-konfiguration för beroendeuppdateringar. |
-| `.github/workflows/` | Dependabot-automerge och `actions.lock`. Ingen workflow kör kontrollerna nedan. |
+| `.github/workflows/` | Tester och bygge (`test.yml`), Dependabot-automerge och `actions.lock`. |
 | `README.md`, `SECURITY.md`, `LICENSE` | Projektdokumentation, säkerhetsrapportering och licens. |
 
 ## Lokala kontroller
 
-Repositoryt har ingen CI-workflow som kör tester eller bygge. Kontrollerna körs lokalt från repositoryts rot:
+`test.yml` kör format, vet, tester med race detector, Compose-kontroll och containerbygge på PR:er mot `main`. Lokalt körs kontrollerna från repositoryts rot:
 
 ```sh
 test -z "$(gofmt -l .)"
@@ -45,7 +45,7 @@ Repositoryt definierar inga workflows för säkerhets-, beroende- eller hemlighe
 
 ## Verktygskedja
 
-Ingen CI installerar verktyg. Lokalt krävs Go 1.26 och Docker med Compose v2.
+CI installerar Go enligt `go.mod`. Lokalt krävs Go 1.26 och Docker med Compose v2.
 
 ## Konfiguration och säkerhet
 

@@ -83,7 +83,9 @@ KILLSWITCH_ENABLED=false
 Kill switch gäller även andra containrar som delar klientens nätverksnamnrymd
 via `network_mode: "service:etherpilgrim"`. Starta sådana arbetslaster först
 när klienten är frisk. Ge dem inte `NET_ADMIN`, eftersom den behörigheten kan
-användas för att ändra brandväggsreglerna.
+användas för att ändra brandväggsreglerna. Ta även bort `NET_RAW`, som Docker ger
+som standard, med `cap_drop: [NET_RAW]`. Råa paketsocketar kan annars gå förbi
+reglerna.
 
 Skyddet gäller utgående trafik från den delade nätverksnamnrymden. Det ändrar
 inte värdens brandvägg eller trafik i andra nätverksnamnrymder.

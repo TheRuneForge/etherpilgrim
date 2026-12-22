@@ -142,11 +142,11 @@ func TestWriteConfigStoresLiteralPasswordPrivately(t *testing.T) {
 		t.Fatal(err)
 	}
 	optionsPath := filepath.Join(pppDir, "options.etherpilgrim")
-	if err := os.WriteFile(optionsPath, []byte("old options"), 0o644); err != nil {
+	if err := os.WriteFile(optionsPath, []byte("old options"), 0o644); err != nil { // #nosec G306 -- testar att rättigheterna skärps
 		t.Fatal(err)
 	}
 	for _, name := range []string{"chap-secrets", "pap-secrets"} {
-		if err := os.WriteFile(filepath.Join(pppDir, name), []byte("old secret"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(pppDir, name), []byte("old secret"), 0o644); err != nil { // #nosec G306 -- testar att rättigheterna skärps
 			t.Fatal(err)
 		}
 	}
@@ -163,7 +163,7 @@ func TestWriteConfigStoresLiteralPasswordPrivately(t *testing.T) {
 	if info.Mode().Perm() != 0o600 {
 		t.Errorf("options permissions = %o, want 600", info.Mode().Perm())
 	}
-	options, err := os.ReadFile(optionsPath)
+	options, err := os.ReadFile(optionsPath) // #nosec G304 -- testets egen fil
 	if err != nil {
 		t.Fatal(err)
 	}

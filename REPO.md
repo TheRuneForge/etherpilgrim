@@ -53,7 +53,7 @@ Ingen CI installerar verktyg. Lokalt krävs Go 1.26 och Docker med Compose v2.
 - Compose kräver `L2TP_SERVER`, `L2TP_USERNAME` och `L2TP_PASSWORD`.
 - `KILLSWITCH_ENABLED` är `true` som standard. När skyddet är aktivt krävs en numerisk IPv4-adress i `L2TP_SERVER`.
 - Containern använder `NET_ADMIN` och `/dev/ppp` för PPP och nftables och släpper övriga capabilities. Ge inte ytterligare behörigheter utan ett konkret behov.
-- Healthcheck använder klientens healthcheck-kommando. Klienten lyssnar inte på någon port.
+- Healthcheck använder klientens healthcheck-kommando. Klienten har ingen HTTP-port; `xl2tpd` lyssnar på UDP 1701.
 - Projektet ändrar inte värdsystemets rutter eller brandväggsregler.
 
 ## Versioner, releaser och beroenden

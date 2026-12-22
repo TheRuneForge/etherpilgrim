@@ -1,3 +1,4 @@
+// Command etherpilgrim ansluter en container till ett L2TP-VPN.
 package main
 
 import (
@@ -20,8 +21,8 @@ import (
 const (
 	xl2tpdConfigPath = "/etc/xl2tpd/xl2tpd.conf"
 	pppOptionsPath   = "/etc/ppp/options.etherpilgrim"
-	chapSecretsPath  = "/etc/ppp/chap-secrets"
-	papSecretsPath   = "/etc/ppp/pap-secrets"
+	chapSecretsPath  = "/etc/ppp/chap-secrets" // #nosec G101 -- sökväg, inte en hemlighet
+	papSecretsPath   = "/etc/ppp/pap-secrets"  // #nosec G101 -- sökväg, inte en hemlighet
 	controlPath      = "/run/xl2tpd/l2tp-control"
 	pidPath          = "/run/xl2tpd/xl2tpd.pid"
 )
@@ -158,6 +159,8 @@ func writeConfig(cfg config) error {
 
 func writeConfigAt(cfg config, root string) error {
 	for _, dir := range []string{"/etc/xl2tpd", "/etc/ppp", "/run/xl2tpd"} {
+		// Kataloger kräver körrättighet; 0700 är endast ägaren.
+		// nosemgrep
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
 			return fmt.Errorf("create %s: %w", dir, err)
 		}
@@ -187,7 +190,7 @@ func writeConfigAt(cfg config, root string) error {
 }
 
 func writePrivateFile(path, data string, mode os.FileMode) error {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, mode)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, mode) // #nosec G304 -- fasta sökvägar
 	if err != nil {
 		return err
 	}
@@ -287,10 +290,12 @@ func runClient(name string) error {
 	case <-ctx.Done():
 		_ = cmd.Process.Signal(syscall.SIGTERM)
 		select {
-		case <-waitErr:
+		case err := <-waitErr:
+			log.Printf("xl2tpd stopped: %v", err)
 		case <-time.After(5 * time.Second):
 			_ = cmd.Process.Kill()
-			<-waitErr
+			err := <-waitErr
+			log.Printf("xl2tpd killed: %v", err)
 		}
 	case err := <-waitErr:
 		if err != nil {
@@ -390,7 +395,7 @@ func pinServerRoute(server net.IP) error {
 	if ip == nil {
 		return fmt.Errorf("L2TP server address %s is not IPv4", server)
 	}
-	output, err := exec.Command("ip", "-4", "route", "get", ip.String()).Output()
+	output, err := exec.Command("ip", "-4", "route", "get", ip.String()).Output() // #nosec G204 -- tolkad IP
 	if err != nil {
 		return fmt.Errorf("find current route to %s: %w", ip, err)
 	}
@@ -433,7 +438,7 @@ func removeDefaultRoutes(run func(args ...string) (string, error)) error {
 }
 
 func runIP(args ...string) (string, error) {
-	output, err := exec.Command("ip", args...).CombinedOutput()
+	output, err := exec.Command("ip", args...).CombinedOutput() // #nosec G204 -- fast program, inget skal
 	return string(output), err
 }
 

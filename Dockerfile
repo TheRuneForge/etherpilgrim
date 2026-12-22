@@ -11,8 +11,6 @@ RUN apk add --no-cache ca-certificates iproute2 nftables ppp xl2tpd && mkdir -p 
 
 COPY --from=build /out/etherpilgrim /usr/local/bin/etherpilgrim
 
-ENV HEALTH_ADDR=:8080
-EXPOSE 8080
 STOPSIGNAL SIGTERM
 
 ENTRYPOINT ["/usr/local/bin/etherpilgrim"]

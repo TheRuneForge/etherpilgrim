@@ -53,10 +53,10 @@ Ingen CI installerar verktyg. Lokalt krävs Go 1.26 och Docker med Compose v2.
 - Compose kräver `L2TP_SERVER`, `L2TP_USERNAME` och `L2TP_PASSWORD`.
 - `KILLSWITCH_ENABLED` är `true` som standard. När skyddet är aktivt krävs en numerisk IPv4-adress i `L2TP_SERVER`.
 - Containern använder `NET_ADMIN` och `/dev/ppp` för PPP och nftables och släpper övriga capabilities. Ge inte ytterligare behörigheter utan ett konkret behov.
-- Healthcheck använder klientens healthcheck-kommando. `HEALTH_ADDR` är `:8080` som standard och `compose.yaml` publicerar ingen port.
+- Healthcheck använder klientens healthcheck-kommando. Klienten lyssnar inte på någon port.
 - Projektet ändrar inte värdsystemets rutter eller brandväggsregler.
 
 ## Versioner, releaser och beroenden
 
-- Beroendeuppdateringar hanteras av Renovate (`renovate.json`). `dependabot-automerge.yml` finns, men ingen `dependabot.yml`.
+- Beroendeuppdateringar hanteras av Renovate (`renovate.json`). Dependabot är konfigurerad i `.github/dependabot.yml` och `dependabot-automerge.yml` hanterar dess PR:er.
 - `.github/workflows/actions.lock` skapas av `gh actions-lock` och redigeras inte för hand.

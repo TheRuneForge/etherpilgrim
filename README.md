@@ -42,8 +42,8 @@ docker compose logs -f etherpilgrim
 ```
 
 Hälsokontrollen rapporterar friskt endast när det konfigurerade PPP-gränssnittet
-(standard `ppp0`) finns och är aktivt samt den IPv4-standardrutt som används går via PPP-gränssnittet. HTTP-endpointen för hälsa lyssnar på
-port 8080 inne i containern. Exemplet publicerar inte porten till värden.
+(standard `ppp0`) finns och är aktivt samt den IPv4-standardrutt som används går via PPP-gränssnittet. Status
+visas med `docker compose ps`.
 
 En arbetslast som ska använda VPN-anslutningen kan dela klientens
 nätverksnamnrymd med `network_mode: "service:etherpilgrim"`. PPP lägger sin
@@ -92,7 +92,6 @@ inte värdens brandvägg eller trafik i andra nätverksnamnrymder.
 | `L2TP_NAME` | nej | `etherpilgrim` | Lokalt xl2tpd-anslutningsnamn, högst 99 byte. |
 | `PPP_INTERFACE` | nej | `ppp0` | PPP-gränssnitt som hälsokontrollen kontrollerar. |
 | `PPP_MTU` | nej | `1410` | PPP MTU/MRU, 576–1500. |
-| `HEALTH_ADDR` | nej | `:8080` | Adress för HTTP-hälsokontrollen. |
 | `KILLSWITCH_ENABLED` | nej | `true` | Blockera all utgående trafik utom loopback, PPP och L2TP till servern. |
 
 ## Säkerhetsnoteringar
@@ -104,8 +103,6 @@ inte värdens brandvägg eller trafik i andra nätverksnamnrymder.
 - Inloggningsuppgifter skrivs endast till
   `/etc/ppp/options.etherpilgrim` i containern med rättigheten `0600`.
   Föråldrade PAP/CHAP-hemlighetsfiler tas bort.
-- Publicera inte port 8080 utanför ett betrott nätverk. Den är avsedd för
-  lokala hälsokontroller.
 - Ingen Docker-socket monteras i containern.
 - Projektet ändrar inte värdens rutter eller brandväggsregler automatiskt.
 

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -32,7 +31,6 @@ type config struct {
 	password   string
 	name       string
 	iface      string
-	healthAddr string
 	mtu        int
 	killSwitch bool
 }
@@ -48,7 +46,6 @@ func loadConfig() (config, error) {
 		password:   os.Getenv("L2TP_PASSWORD"),
 		name:       envOr("L2TP_NAME", "etherpilgrim"),
 		iface:      envOr("PPP_INTERFACE", "ppp0"),
-		healthAddr: envOr("HEALTH_ADDR", ":8080"),
 		mtu:        1410,
 		killSwitch: killSwitch,
 	}
@@ -229,28 +226,6 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		if err := checkTunnelReady(cfg.iface); err != nil {
-			http.Error(w, err.Error(), http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("connected\n"))
-	})
-	server := &http.Server{Addr: cfg.healthAddr, Handler: mux, ReadHeaderTimeout: 3 * time.Second}
-	go func() {
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("health server: %v", err)
-			stop()
-		}
-	}()
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		_ = server.Shutdown(shutdownCtx)
-	}()
 
 	if err := os.MkdirAll(filepath.Dir(controlPath), 0o700); err != nil {
 		log.Fatal(err)

@@ -318,8 +318,8 @@ func TestValidateDefaultRoute(t *testing.T) {
 		{name: "PPP is the only default route", output: "default dev ppp0 scope link\n"},
 		{name: "PPP default route with gateway", output: "default via 10.0.0.1 dev ppp0 proto static metric 50\n"},
 		{name: "underlay is the default route", output: "default via 172.18.0.1 dev eth0\n", wantErr: true},
-		{name: "underlay default route remains behind PPP", output: "default dev ppp0 scope link\ndefault via 172.18.0.1 dev eth0\n"},
-		{name: "underlay default route is preferred", output: "default via 172.18.0.1 dev eth0\ndefault dev ppp0 scope link metric 100\n", wantErr: true},
+		{name: "underlay default route listed before PPP", output: "default via 172.18.0.1 dev eth0\ndefault dev ppp0 scope link\n", wantErr: true},
+		{name: "underlay default route remains", output: "default dev ppp0 scope link\ndefault via 172.18.0.1 dev eth0 metric 100\n", wantErr: true},
 		{name: "default route has no device", output: "default via 172.18.0.1\n", wantErr: true},
 		{name: "no default route", output: "192.0.2.0/24 dev eth0\n", wantErr: true},
 	}
@@ -330,5 +330,21 @@ func TestValidateDefaultRoute(t *testing.T) {
 				t.Fatalf("validateDefaultRoute() error = %v, wantErr %v", err, test.wantErr)
 			}
 		})
+	}
+}
+
+func TestRemoveDefaultRoutes(t *testing.T) {
+	remaining := 2
+	err := removeDefaultRoutes(func(args ...string) (string, error) {
+		switch args[2] {
+		case "del":
+			remaining--
+		case "show":
+			return strings.Repeat("default dev eth0\n", remaining), nil
+		}
+		return "", nil
+	})
+	if err != nil || remaining != 0 {
+		t.Fatalf("removeDefaultRoutes() error = %v, remaining = %d", err, remaining)
 	}
 }

@@ -223,6 +223,9 @@ func main() {
 	if err := pinServerRoute(serverIP); err != nil {
 		log.Fatalf("preserve underlay route to L2TP server: %v", err)
 	}
+	if err := removeDefaultRoutes(runIP); err != nil {
+		log.Fatalf("remove underlay default route: %v", err)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -397,6 +400,30 @@ func pinServerRoute(server net.IP) error {
 	return nil
 }
 
+// removeDefaultRoutes tar bort containerns ursprungliga standardrutter. pppd
+// lägger sin rutt efter befintliga rutter med samma metric, så annars används
+// aldrig tunneln.
+func removeDefaultRoutes(run func(args ...string) (string, error)) error {
+	for range 16 {
+		output, err := run("-4", "route", "show", "default")
+		if err != nil {
+			return fmt.Errorf("list default routes: %w", err)
+		}
+		if strings.TrimSpace(output) == "" {
+			return nil
+		}
+		if output, err := run("-4", "route", "del", "default"); err != nil {
+			return fmt.Errorf("delete default route: %w (%s)", err, strings.TrimSpace(output))
+		}
+	}
+	return errors.New("default routes remain after 16 deletions")
+}
+
+func runIP(args ...string) (string, error) {
+	output, err := exec.Command("ip", args...).CombinedOutput()
+	return string(output), err
+}
+
 func parseRoute(output string) (gateway, device string) {
 	fields := strings.Fields(output)
 	for i := 0; i < len(fields)-1; i++ {
@@ -426,10 +453,10 @@ func validateDefaultRoute(name, output string) error {
 	if len(devices) == 0 {
 		return errors.New("IPv4 default route is missing")
 	}
-	// Kärnan listar den rutt som faktiskt används först. Containerns ursprungliga
-	// standardrutt ligger kvar efter PPP-rutten och används inte så länge PPP finns.
-	if devices[0] != name {
-		return errors.New("IPv4 default route does not use the PPP interface")
+	for _, device := range devices {
+		if device != name {
+			return errors.New("IPv4 default route does not use the PPP interface")
+		}
 	}
 	return nil
 }

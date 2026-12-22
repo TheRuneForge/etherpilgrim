@@ -50,7 +50,11 @@ nätverksnamnrymd med `network_mode: "service:etherpilgrim"`. Klienten tar bort 
 befintliga standardrutten vid start, och PPP lägger till en ny när tunneln är
 uppe. En separat /32-route håller trafiken till L2TP-servern på den
 ursprungliga nätverksvägen. Utan tunnel finns därför ingen IPv4-standardrutt,
-även när kill switch är avstängd. När kill switch är aktiverad
+även när kill switch är avstängd.
+Klienten förutsätter en ny nätverksnamnrymd vid varje start, som Docker Compose
+ger. Överlever namnrymden en omstart, till exempel i en pod, saknas
+standardrutten redan. Ruttändringarna gäller bara IPv4. Med avstängd kill switch
+kan IPv6-trafik därför gå utanför tunneln. När kill switch är aktiverad
 måste servern anges som en numerisk IPv4-adress. Värdnamn kan endast användas
 när kill switch uttryckligen har stängts av.
 

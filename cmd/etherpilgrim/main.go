@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -71,7 +72,7 @@ func loadConfig() (config, error) {
 		return config{}, errors.New("L2TP_NAME får vara högst 99 byte")
 	case !validToken(cfg.name):
 		return config{}, errors.New("L2TP_NAME får endast innehålla bokstäver, siffror, punkt, understreck och bindestreck")
-	case !strings.HasPrefix(cfg.iface, "ppp") || !validToken(cfg.iface) || len(cfg.iface) > 15:
+	case !validPPPInterface(cfg.iface):
 		return config{}, errors.New("PPP_INTERFACE must be a valid PPP interface name, for example ppp0")
 	}
 	return cfg, nil
@@ -90,7 +91,7 @@ func validServer(value string) bool {
 			return false
 		}
 		for _, char := range label {
-			if (char < 'a' || char > 'z') && (char < 'A' || char > 'Z') && (char < '0' || char > '9') && char != '-' {
+			if !isASCIIAlnum(char) && char != '-' {
 				return false
 			}
 		}
@@ -103,18 +104,23 @@ func validToken(value string) bool {
 		return false
 	}
 	for _, char := range value {
-		if (char < 'a' || char > 'z') && (char < 'A' || char > 'Z') && (char < '0' || char > '9') && char != '.' && char != '_' && char != '-' {
+		if !isASCIIAlnum(char) && char != '.' && char != '_' && char != '-' {
 			return false
 		}
 	}
 	return true
 }
 
+func isASCIIAlnum(char rune) bool {
+	return (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9')
+}
+
+func validPPPInterface(name string) bool {
+	return strings.HasPrefix(name, "ppp") && validToken(name) && len(name) <= 15
+}
+
 func envOr(key, fallback string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return fallback
+	return cmp.Or(os.Getenv(key), fallback)
 }
 
 func writeConfig(cfg config) error {
@@ -122,14 +128,8 @@ func writeConfig(cfg config) error {
 }
 
 func writeConfigAt(cfg config, root string) error {
-	pathFor := func(path string) string {
-		if root == "" {
-			return path
-		}
-		return filepath.Join(root, strings.TrimPrefix(path, string(os.PathSeparator)))
-	}
 	for _, dir := range []string{"/etc/xl2tpd", "/etc/ppp", "/run/xl2tpd"} {
-		if err := os.MkdirAll(pathFor(dir), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
 			return fmt.Errorf("create %s: %w", dir, err)
 		}
 	}
@@ -137,7 +137,7 @@ func writeConfigAt(cfg config, root string) error {
 	xl2tpd := fmt.Sprintf("[global]\n\n[lac %s]\nlns = %s\nredial = yes\nredial timeout = 15\npppoptfile = %s\n", cfg.name, cfg.server, pppOptionsPath)
 	pppOptions := fmt.Sprintf("name %s\nifname %s\nuser %s\npassword %s\nnoauth\nmtu %d\nmru %d\ndefaultroute\nusepeerdns\npersist\nholdoff 5\nmaxfail 0\nlcp-echo-interval 30\nlcp-echo-failure 4\nlock\n", quote(cfg.username), cfg.iface, quote(cfg.username), quote(cfg.password), cfg.mtu, cfg.mtu)
 
-	for _, path := range []string{pathFor(chapSecretsPath), pathFor(papSecretsPath)} {
+	for _, path := range []string{filepath.Join(root, chapSecretsPath), filepath.Join(root, papSecretsPath)} {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove obsolete credentials file %s: %w", path, err)
 		}
@@ -146,8 +146,8 @@ func writeConfigAt(cfg config, root string) error {
 		path string
 		data string
 	}{
-		{pathFor(xl2tpdConfigPath), xl2tpd},
-		{pathFor(pppOptionsPath), pppOptions},
+		{filepath.Join(root, xl2tpdConfigPath), xl2tpd},
+		{filepath.Join(root, pppOptionsPath), pppOptions},
 	}
 	for _, item := range writes {
 		if err := writePrivateFile(item.path, item.data, 0o600); err != nil {
@@ -230,9 +230,6 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	if err := os.MkdirAll(filepath.Dir(controlPath), 0o700); err != nil {
-		log.Fatal(err)
-	}
 	cmd := exec.Command("xl2tpd", "-D", "-c", xl2tpdConfigPath, "-C", controlPath, "-p", pidPath)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -289,11 +286,6 @@ func dial(ctx context.Context, name string) error {
 }
 
 func resolveServer(server string) (net.IP, error) {
-	if ip := net.ParseIP(server); ip != nil {
-		if ipv4 := ip.To4(); ipv4 != nil {
-			return ipv4, nil
-		}
-	}
 	addresses, err := net.LookupIP(server)
 	if err != nil {
 		return nil, fmt.Errorf("resolve %s: %w", server, err)
@@ -306,20 +298,21 @@ func resolveServer(server string) (net.IP, error) {
 	return nil, fmt.Errorf("%s has no IPv4 address; this client currently requires IPv4 L2TP", server)
 }
 
-func killSwitchRules(iface string, server net.IP, tableExists bool) (string, error) {
+// resetTable tar bort tabellen om den finns. "add" före "delete" gör att
+// transaktionen lyckas även när tabellen saknas.
+const resetTable = "add table inet etherpilgrim\ndelete table inet etherpilgrim\n"
+
+func killSwitchRules(iface string, server net.IP) (string, error) {
 	ip := server.To4()
 	if ip == nil {
 		return "", errors.New("kill switch requires an IPv4 L2TP server address")
 	}
-	if !strings.HasPrefix(iface, "ppp") || !validToken(iface) || len(iface) > 15 {
+	if !validPPPInterface(iface) {
 		return "", errors.New("kill switch requires a valid PPP interface name")
 	}
-	tableCommand := "add table inet etherpilgrim\n"
-	if tableExists {
-		tableCommand = "delete table inet etherpilgrim\nadd table inet etherpilgrim\n"
-	}
 	return fmt.Sprintf(
-		tableCommand+
+		resetTable+
+			"add table inet etherpilgrim\n"+
 			"add chain inet etherpilgrim output { type filter hook output priority -300; policy drop; }\n"+
 			"add rule inet etherpilgrim output oifname != %q udp dport 53 drop\n"+
 			"add rule inet etherpilgrim output oifname != %q tcp dport 53 drop\n"+
@@ -333,28 +326,7 @@ func killSwitchRules(iface string, server net.IP, tableExists bool) (string, err
 	), nil
 }
 
-func nftTableExists() (bool, error) {
-	output, err := exec.Command("nft", "list", "tables").CombinedOutput()
-	if err != nil {
-		return false, fmt.Errorf("list nftables tables: %w (%s)", err, strings.TrimSpace(string(output)))
-	}
-	for _, line := range strings.Split(string(output), "\n") {
-		if strings.TrimSpace(line) == "table inet etherpilgrim" {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-func installKillSwitch(iface string, server net.IP) error {
-	exists, err := nftTableExists()
-	if err != nil {
-		return err
-	}
-	rules, err := killSwitchRules(iface, server, exists)
-	if err != nil {
-		return err
-	}
+func applyNft(rules string) error {
 	cmd := exec.Command("nft", "-f", "-")
 	cmd.Stdin = strings.NewReader(rules)
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -363,16 +335,16 @@ func installKillSwitch(iface string, server net.IP) error {
 	return nil
 }
 
-func removeKillSwitch() error {
-	exists, err := nftTableExists()
-	if err != nil || !exists {
+func installKillSwitch(iface string, server net.IP) error {
+	rules, err := killSwitchRules(iface, server)
+	if err != nil {
 		return err
 	}
-	cmd := exec.Command("nft", "delete", "table", "inet", "etherpilgrim")
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("remove nftables rules: %w (%s)", err, strings.TrimSpace(string(output)))
-	}
-	return nil
+	return applyNft(rules)
+}
+
+func removeKillSwitch() error {
+	return applyNft(resetTable)
 }
 
 func pinServerRoute(server net.IP) error {
@@ -393,8 +365,8 @@ func pinServerRoute(server net.IP) error {
 		args = append(args, "via", gateway)
 	}
 	args = append(args, "dev", device)
-	if output, err := exec.Command("ip", args...).CombinedOutput(); err != nil {
-		return fmt.Errorf("pin route to %s: %w (%s)", ip, err, strings.TrimSpace(string(output)))
+	if output, err := runIP(args...); err != nil {
+		return fmt.Errorf("pin route to %s: %w (%s)", ip, err, strings.TrimSpace(output))
 	}
 	log.Printf("pinned underlay route for L2TP server %s", ip)
 	return nil

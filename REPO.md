@@ -20,12 +20,12 @@ etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container. Kli
 | `Dockerfile`, `.dockerignore` | Alpine-baserat Go-byggsteg, Alpine 3.25-runtime med APK-paket och byggkontext. |
 | `compose.yaml` | Container, miljövariabler, capabilities, PPP-enhet och hälsokontroll. |
 | `renovate.json` | Renovate-konfiguration för beroendeuppdateringar. |
-| `.github/workflows/` | Tester och bygge (`test.yml`), Dependabot-automerge och `actions.lock`. |
+| `.github/workflows/` | Tester och bygge (`test.yml`), release-please, Dependabot-automerge och `actions.lock`. |
 | `README.md`, `SECURITY.md`, `LICENSE` | Projektdokumentation, säkerhetsrapportering och licens. |
 
 ## Lokala kontroller
 
-`test.yml` kör format, vet, tester med race detector, Compose-kontroll och containerbygge på PR:er mot `main`. Lokalt körs kontrollerna från repositoryts rot:
+`test.yml` kör format, vet, tester med race detector, Compose-kontroll och containerbygge på PR:er mot `main`, även när de markeras redo för granskning. Lokalt körs kontrollerna från repositoryts rot:
 
 ```sh
 test -z "$(gofmt -l .)"
@@ -60,3 +60,4 @@ CI installerar Go enligt `go.mod`. Lokalt krävs Go 1.26 och Docker med Compose 
 
 - Beroendeuppdateringar hanteras av Renovate (`renovate.json`). Dependabot är konfigurerad i `.github/dependabot.yml` och `dependabot-automerge.yml` hanterar dess PR:er.
 - `.github/workflows/actions.lock` skapas av `gh actions-lock` och redigeras inte för hand.
+- Releaser förbereds av release-please (`release-please.yml`, `release-please-config.json`, `.release-please-manifest.json`). Manifestet och `CHANGELOG.md` uppdateras av release-please.

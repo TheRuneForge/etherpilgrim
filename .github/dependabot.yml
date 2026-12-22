@@ -21,7 +21,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      intervall: "weekly"
+      interval: "weekly"
     labels:
       - dependencies
     assignees:
@@ -34,7 +34,7 @@ updates:
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      intervall: "weekly"
+      interval: "weekly"
     labels:
       - dependencies
     assignees:
@@ -47,7 +47,7 @@ updates:
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
-      intervall: "weekly"
+      interval: "weekly"
     labels:
       - dependencies
     assignees:

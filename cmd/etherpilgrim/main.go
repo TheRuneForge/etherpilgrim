@@ -138,7 +138,7 @@ func writeConfigAt(cfg config, root string) error {
 	}
 
 	xl2tpd := fmt.Sprintf("[global]\n\n[lac %s]\nlns = %s\nredial = yes\nredial timeout = 15\npppoptfile = %s\n", cfg.name, cfg.server, pppOptionsPath)
-	pppOptions := fmt.Sprintf("name %s\nifname %s\nuser %s\npassword %s\nnoauth\nmtu %d\nmru %d\ndefaultroute\nreplacedefaultroute\nusepeerdns\npersist\nholdoff 5\nmaxfail 0\nlcp-echo-interval 30\nlcp-echo-failure 4\nlock\n", quote(cfg.username), cfg.iface, quote(cfg.username), quote(cfg.password), cfg.mtu, cfg.mtu)
+	pppOptions := fmt.Sprintf("name %s\nifname %s\nuser %s\npassword %s\nnoauth\nmtu %d\nmru %d\ndefaultroute\nusepeerdns\npersist\nholdoff 5\nmaxfail 0\nlcp-echo-interval 30\nlcp-echo-failure 4\nlock\n", quote(cfg.username), cfg.iface, quote(cfg.username), quote(cfg.password), cfg.mtu, cfg.mtu)
 
 	for _, path := range []string{pathFor(chapSecretsPath), pathFor(papSecretsPath)} {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -451,10 +451,10 @@ func validateDefaultRoute(name, output string) error {
 	if len(devices) == 0 {
 		return errors.New("IPv4 default route is missing")
 	}
-	for _, device := range devices {
-		if device != name {
-			return errors.New("IPv4 default route does not use the PPP interface")
-		}
+	// Kärnan listar den rutt som faktiskt används först. Containerns ursprungliga
+	// standardrutt ligger kvar efter PPP-rutten och används inte så länge PPP finns.
+	if devices[0] != name {
+		return errors.New("IPv4 default route does not use the PPP interface")
 	}
 	return nil
 }

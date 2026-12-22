@@ -42,12 +42,12 @@ docker compose logs -f etherpilgrim
 ```
 
 Hälsokontrollen rapporterar friskt endast när det konfigurerade PPP-gränssnittet
-(standard `ppp0`) finns och är aktivt samt alla IPv4-standardrutter använder PPP-gränssnittet. HTTP-endpointen för hälsa lyssnar på
+(standard `ppp0`) finns och är aktivt samt den IPv4-standardrutt som används går via PPP-gränssnittet. HTTP-endpointen för hälsa lyssnar på
 port 8080 inne i containern. Exemplet publicerar inte porten till värden.
 
 En arbetslast som ska använda VPN-anslutningen kan dela klientens
-nätverksnamnrymd med `network_mode: "service:etherpilgrim"`. PPP ersätter den
-befintliga standardrutten. En separat /32-route håller trafiken till
+nätverksnamnrymd med `network_mode: "service:etherpilgrim"`. PPP lägger sin
+standardrutt före den befintliga, som ligger kvar men inte används. En separat /32-route håller trafiken till
 L2TP-servern på den ursprungliga nätverksvägen. När kill switch är aktiverad
 måste servern anges som en numerisk IPv4-adress. Värdnamn kan endast användas
 när kill switch uttryckligen har stängts av.

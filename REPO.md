@@ -60,3 +60,4 @@ Ingen CI installerar verktyg. Lokalt krävs Go 1.26 och Docker med Compose v2.
 
 - Beroendeuppdateringar hanteras av Renovate (`renovate.json`). `dependabot-automerge.yml` finns, men ingen `dependabot.yml`.
 - `.github/workflows/actions.lock` skapas av `gh actions-lock` och redigeras inte för hand.
+- Releaser förbereds av release-please (`release-please-config.json`, `.release-please-manifest.json`). Manifestet och `CHANGELOG.md` uppdateras av release-please.

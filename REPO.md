@@ -6,8 +6,8 @@ Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i `AGEN
 
 etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container. Klienten använder xl2tpd och PPP för vanlig L2TP. L2TP/IPsec ingår inte.
 
-- Språk: Go enligt `go.mod` (Go 1.27). Inga beroenden utöver standardbiblioteket.
-- Containerbygget använder `golang:1.27-alpine` och `alpine:3.25`.
+- Språk: Go enligt `go.mod` (Go 1.26). Inga beroenden utöver standardbiblioteket.
+- Containerbygget använder `golang:1.26-alpine` och `alpine:3.25`.
 - Standardbranch: `main`.
 
 ## Struktur
@@ -45,7 +45,9 @@ Repositoryt definierar inga workflows för säkerhets-, beroende- eller hemlighe
 
 ## Verktygskedja
 
-CI installerar Go enligt `go.mod`. Lokalt krävs Go 1.27 och Docker med Compose v2.
+CI installerar Go enligt `go.mod`. Lokalt krävs Go 1.26 och Docker med Compose v2.
+
+Ubuntu 26.04 LTS egna paketkällor ska räcka för att köra och utveckla projektet (`golang-go`, `docker.io`, `docker-compose-v2`, `docker-buildx`). LTS går före senaste version, så Renovate och Dependabot håller Go under 1.27.
 
 ## Konfiguration och säkerhet
 

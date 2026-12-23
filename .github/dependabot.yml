@@ -37,6 +37,10 @@ updates:
 
   - package-ecosystem: "docker"
     directory: "/"
+    # Håll Go på den version som Ubuntu 26.04 LTS levererar.
+    ignore:
+      - dependency-name: "golang"
+        versions: [">=1.27"]
     schedule:
       interval: "weekly"
     cooldown:

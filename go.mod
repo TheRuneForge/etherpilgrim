@@ -1,3 +1,3 @@
 module github.com/TheRuneForge/etherpilgrim
 
-go 1.27
+go 1.26

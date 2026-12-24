@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/TheRuneForge/etherpilgrim/compare/etherpilgrim-v0.1.0...etherpilgrim-v0.1.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* publicera inte fyndens detaljer i issues ([#29](https://github.com/TheRuneForge/etherpilgrim/issues/29)) ([cfbf32b](https://github.com/TheRuneForge/etherpilgrim/commit/cfbf32b5719858d9184ed64056176b6f005d2f56aa1bc3586c50ed247fa01dcb))
+
 ## 0.1.0 (2026-12-22)
 
 

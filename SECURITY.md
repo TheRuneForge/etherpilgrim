@@ -1,21 +1,36 @@
-# Security Policy
+# Säkerhetspolicy
 
-## Supported Versions
+## Versioner som får säkerhetsrättningar
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Endast den senaste releasen får säkerhetsrättningar. Äldre releaser rättas inte.
+Uppgradera till den senaste releasen för att få rättningarna. Releaserna finns
+på [releasesidan](https://github.com/TheRuneForge/etherpilgrim/releases).
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Rapportera en sårbarhet
 
-## Reporting a Vulnerability
+Rapportera sårbarheter privat. Öppna inte en publik issue, pull request eller
+diskussion om sårbarheten.
 
-Use this section to tell people how to report a vulnerability.
+1. Gå till [repositoryt](https://github.com/TheRuneForge/etherpilgrim).
+2. Öppna fliken **Security and quality**. Syns den inte finns den i
+   rullgardinsmenyn.
+3. Klicka på **Report a vulnerability**.
+4. Fyll i formuläret och klicka på **Submit report**.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Du behöver ett GitHub-konto för att rapportera.
+
+### Ta med i rapporten
+
+- Vilken version eller commit det gäller.
+- Vad sårbarheten är och vad den kan leda till.
+- Steg för att återskapa den.
+- Relevant konfiguration, till exempel om kill switch var aktiverad.
+- Förslag på rättning, om du har något.
+
+Ta aldrig med riktiga lösenord, användarnamn eller serveradresser. Byt ut dem mot
+exempelvärden, även i loggar.
+
+## Vad som händer sedan
+
+Rapporten hanteras i det privata ärendet på GitHub. Vi lovar ingen svarstid.
+Vänta med att offentliggöra detaljerna tills en rättning har släppts.

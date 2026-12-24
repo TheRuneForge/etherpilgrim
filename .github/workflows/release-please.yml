@@ -35,5 +35,5 @@ jobs:
           gh pr list --base main --state open --json headRefName,isCrossRepository \
             --jq '.[] | select(.isCrossRepository | not) | .headRefName | select(startswith("release-please--branches--main"))' |
           while read -r branch; do
-            gh workflow run test.yml --ref "$branch"
+            gh workflow run ci.yml --ref "$branch"
           done

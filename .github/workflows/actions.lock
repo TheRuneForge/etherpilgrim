@@ -3,13 +3,14 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/dependabot-automerge.yml':
-        - 'dependabot/fetch-metadata@v3.1.0'
-    '.github/workflows/release-please.yml':
-        - 'googleapis/release-please-action@v5.0.4'
-    '.github/workflows/test.yml':
+    '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
+    '.github/workflows/dependabot-automerge.yml':
+        - 'dependabot/fetch-metadata@v3.1.0'
+    '.github/workflows/fynd-till-issues.yml': []
+    '.github/workflows/release-please.yml':
+        - 'googleapis/release-please-action@v5.0.4'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'

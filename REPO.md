@@ -7,7 +7,7 @@ Fakta, struktur och lokala kommandon för repositoryt. Agentregler finns i `AGEN
 etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container. Klienten använder xl2tpd och PPP för vanlig L2TP. L2TP/IPsec ingår inte.
 
 - Språk: Go enligt `go.mod` (Go 1.26). Inga beroenden utöver standardbiblioteket.
-- Containerbygget använder `golang:1.26-alpine` och `alpine:3.25`.
+- Containerbygget använder `golang:1.27-alpine` och `alpine:3.25`.
 - Standardbranch: `main`.
 
 ## Struktur
@@ -20,12 +20,12 @@ etherpilgrim är en liten L2TP-klient i Go, paketerad i en Docker-container. Kli
 | `Dockerfile`, `.dockerignore` | Alpine-baserat Go-byggsteg, Alpine 3.25-runtime med APK-paket och byggkontext. |
 | `compose.yaml` | Container, miljövariabler, capabilities, PPP-enhet och hälsokontroll. |
 | `renovate.json` | Renovate-konfiguration för beroendeuppdateringar. |
-| `.github/workflows/` | Tester och bygge (`test.yml`), release-please, Dependabot-automerge och `actions.lock`. |
+| `.github/workflows/` | Tester och bygge (`ci.yml`), release-please, Dependabot-automerge, fynd till issues (`fynd-till-issues.yml`) och `actions.lock`. |
 | `README.md`, `SECURITY.md`, `LICENSE` | Projektdokumentation, säkerhetsrapportering och licens. |
 
 ## Lokala kontroller
 
-`test.yml` kör format, vet, tester med race detector, Compose-kontroll och containerbygge på PR:er mot `main`, även när de markeras redo för granskning. Lokalt körs kontrollerna från repositoryts rot:
+`ci.yml` kör format, vet, tester med race detector, Compose-kontroll och containerbygge på PR:er mot `main`, även när de markeras redo för granskning. Lokalt körs kontrollerna från repositoryts rot:
 
 ```sh
 test -z "$(gofmt -l .)"

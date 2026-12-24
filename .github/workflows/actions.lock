@@ -8,6 +8,7 @@ workflows:
         - 'actions/setup-go@v7.1.0'
     '.github/workflows/dependabot-automerge.yml':
         - 'dependabot/fetch-metadata@v3.1.0'
+    '.github/workflows/fynd-till-issues.yml': []
     '.github/workflows/release-please.yml':
         - 'googleapis/release-please-action@v5.0.4'
 dependencies:

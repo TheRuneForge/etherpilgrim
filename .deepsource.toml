@@ -1,0 +1,14 @@
+# DeepSource läser filen från standardgrenen och avbryter analysen om den saknas.
+version = 1
+
+[[analyzers]]
+name = "go"
+
+  [analyzers.meta]
+  import_root = "github.com/TheRuneForge/etherpilgrim"
+
+[[analyzers]]
+name = "docker"
+
+[[analyzers]]
+name = "secrets"

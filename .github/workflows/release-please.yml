@@ -27,7 +27,7 @@ jobs:
           target-branch: main
 
       # PR:er skapade med GITHUB_TOKEN startar inga workflows.
-      - name: Test release pull request
+      - name: Validate release pull request
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

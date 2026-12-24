@@ -45,7 +45,7 @@ Repositoryt definierar inga workflows för säkerhets-, beroende- eller hemlighe
 
 ## Verktygskedja
 
-CI installerar Go enligt `go.mod`. Lokalt krävs Go 1.26 och Docker med Compose v2.
+CI installerar Go enligt `go.mod`. Lokalt krävs Go 1.27 och Docker med Compose v2.
 
 ## Konfiguration och säkerhet
 
